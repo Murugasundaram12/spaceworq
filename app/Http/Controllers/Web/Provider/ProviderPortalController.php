@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Web\Provider;
 
+use App\Http\Controllers\Api\V1\Provider\ProviderInstantBookingController;
+use App\Http\Controllers\Api\V1\Provider\ProviderReportController;
+use App\Http\Controllers\Api\V1\Provider\ProviderReserveRequestController;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Provider\StoreLayoutTemplateRequest;
 use App\Http\Requests\Provider\StoreProviderRoleRequest;
@@ -10,6 +13,7 @@ use App\Http\Requests\Provider\StoreWorkspaceRequest;
 use App\Http\Requests\Provider\UpdateWorkspaceRequest;
 use App\Http\Requests\Web\UpdateWebProviderProfileRequest;
 use App\Models\Amenity;
+use App\Models\Booking;
 use App\Models\City;
 use App\Models\FloorTemplateMapping;
 use App\Models\LayoutTemplate;
@@ -17,6 +21,7 @@ use App\Models\Provider;
 use App\Models\ProviderDocument;
 use App\Models\ProviderRole;
 use App\Models\ProviderUser;
+use App\Models\ReserveRequest;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceCategory;
@@ -24,6 +29,7 @@ use App\Models\WorkspaceFloor;
 use App\Models\WorkspaceImage;
 use App\Services\AuditLogService;
 use App\Services\Provider\ProviderOnboardingService;
+use App\Services\Provider\ProviderReportService;
 use App\Services\Provider\ProviderWorkspaceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -43,7 +49,8 @@ class ProviderPortalController extends Controller
         private readonly ProviderOnboardingService $onboardingService,
         private readonly ProviderWorkspaceService $workspaceService,
         private readonly AuditLogService $auditLogService
-    ) {}
+    ) {
+    }
 
     public function status(Request $request): View|Response|JsonResponse
     {
@@ -168,8 +175,9 @@ class ProviderPortalController extends Controller
             'metrics' => [
                 'users_count' => ProviderUser::query()->where('provider_id', $provider->id)->where('status', ProviderUser::STATUS_ACTIVE)->count(),
                 'workspaces_count' => (clone $workspaceBase)->count(),
-                'floors_count' => WorkspaceFloor::query()->whereHas('workspace', fn ($q) => $q->where('provider_id', $provider->id))->count(),
+                'floors_count' => WorkspaceFloor::query()->whereHas('workspace', fn($q) => $q->where('provider_id', $provider->id))->count(),
                 'templates_count' => LayoutTemplate::query()->where('provider_id', $provider->id)->count(),
+                'mapped_templates_count' => FloorTemplateMapping::query()->whereHas('workspace', fn($q) => $q->where('provider_id', $provider->id))->count(),
                 'total_seats' => (int) (clone $workspaceBase)->sum('total_seats'),
             ],
             'workspaces' => (clone $workspaceBase)->with(['city:id,name', 'category:id,name'])->latest('id')->get(),
@@ -183,7 +191,7 @@ class ProviderPortalController extends Controller
 
         $workspaces = Workspace::query()
             ->where('provider_id', $provider->id)
-            ->with(['category', 'subcategory', 'city', 'locality', 'amenities', 'floors'])
+            ->with(['category', 'subcategory', 'city', 'locality', 'amenities', 'floors', 'images', 'approvalHistories'])
             ->latest('id')
             ->get();
 
@@ -299,6 +307,25 @@ class ProviderPortalController extends Controller
         return back()->with('status', $message);
     }
 
+    public function showWorkspaceImage(Workspace $workspace, WorkspaceImage $image, Request $request): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        $this->assertWorkspaceOwnership($request, $workspace);
+        Gate::authorize('view', $workspace);
+
+        if ($image->workspace_id !== $workspace->id) {
+            abort(404, 'Workspace image not found.');
+        }
+
+        $disk = Storage::disk($image->disk ?: 'local');
+        if (!$disk->exists($image->storage_path)) {
+            abort(404, 'Image file not found.');
+        }
+
+        return $disk->response($image->storage_path, $image->original_filename, [
+            'Content-Type' => $image->mime_type,
+        ]);
+    }
+
     public function deleteWorkspaceImage(Workspace $workspace, WorkspaceImage $image, Request $request): JsonResponse|RedirectResponse
     {
         $this->assertWorkspaceOwnership($request, $workspace);
@@ -385,13 +412,13 @@ class ProviderPortalController extends Controller
             ->where('provider_id', $provider->id)
             ->first();
 
-        if (! $role) {
+        if (!$role) {
             abort(403, 'Forbidden: selected role does not belong to your provider account.');
         }
 
-        if (! empty($validated['workspace_id'])) {
+        if (!empty($validated['workspace_id'])) {
             $wsExists = Workspace::query()->where('id', $validated['workspace_id'])->where('provider_id', $provider->id)->exists();
-            if (! $wsExists) {
+            if (!$wsExists) {
                 abort(403, 'Forbidden: selected workspace does not belong to your provider account.');
             }
         }
@@ -406,7 +433,7 @@ class ProviderPortalController extends Controller
                 ]);
             }
 
-            if (! $user) {
+            if (!$user) {
                 $user = User::query()->create([
                     'first_name' => $validated['first_name'],
                     'last_name' => $validated['last_name'] ?? '',
@@ -471,14 +498,14 @@ class ProviderPortalController extends Controller
         $updates = [];
         if (array_key_exists('provider_role_id', $validated)) {
             $role = ProviderRole::query()->where('id', $validated['provider_role_id'])->where('provider_id', $provider->id)->first();
-            if (! $role) {
+            if (!$role) {
                 abort(403, 'Forbidden: role does not belong to your provider account.');
             }
             $updates['provider_role_id'] = $role->id;
             $updates['role_name'] = $role->name;
         }
         if (array_key_exists('workspace_id', $validated)) {
-            if ($validated['workspace_id'] !== null && ! Workspace::query()->where('id', $validated['workspace_id'])->where('provider_id', $provider->id)->exists()) {
+            if ($validated['workspace_id'] !== null && !Workspace::query()->where('id', $validated['workspace_id'])->where('provider_id', $provider->id)->exists()) {
                 abort(403, 'Forbidden: workspace does not belong to your provider account.');
             }
             $updates['workspace_id'] = $validated['workspace_id'];
@@ -538,7 +565,7 @@ class ProviderPortalController extends Controller
         $provider = $request->attributes->get('current_provider');
         $validated = $request->validated();
 
-        if (! empty($validated['workspace_id']) && ! Workspace::query()->where('id', $validated['workspace_id'])->where('provider_id', $provider->id)->exists()) {
+        if (!empty($validated['workspace_id']) && !Workspace::query()->where('id', $validated['workspace_id'])->where('provider_id', $provider->id)->exists()) {
             abort(403, 'Forbidden: workspace does not belong to your provider account.');
         }
 
@@ -574,7 +601,7 @@ class ProviderPortalController extends Controller
         }
 
         $validated = $request->validated();
-        if (! empty($validated['workspace_id']) && ! Workspace::query()->where('id', $validated['workspace_id'])->where('provider_id', $provider->id)->exists()) {
+        if (!empty($validated['workspace_id']) && !Workspace::query()->where('id', $validated['workspace_id'])->where('provider_id', $provider->id)->exists()) {
             abort(403, 'Forbidden: workspace does not belong to your provider account.');
         }
 
@@ -628,7 +655,7 @@ class ProviderPortalController extends Controller
         return $this->renderPortalView('vendor.template-management', [
             'provider' => $provider,
             'templates' => LayoutTemplate::query()->where('provider_id', $provider->id)->latest('id')->get(),
-            'floors' => WorkspaceFloor::query()->whereHas('workspace', fn ($q) => $q->where('provider_id', $provider->id))->with('workspace:id,name')->get(),
+            'floors' => WorkspaceFloor::query()->whereHas('workspace', fn($q) => $q->where('provider_id', $provider->id))->with('workspace:id,name')->get(),
         ]);
     }
 
@@ -638,7 +665,7 @@ class ProviderPortalController extends Controller
         $provider = $request->attributes->get('current_provider');
         $validated = $request->validated();
         $elements = $validated['elements'];
-        $totalSeats = array_sum(array_map(fn (array $el) => (int) ($el['seats'] ?? 0), $elements));
+        $totalSeats = array_sum(array_map(fn(array $el) => (int) ($el['seats'] ?? 0), $elements));
 
         $template = LayoutTemplate::query()->create([
             'provider_id' => $provider->id,
@@ -671,7 +698,7 @@ class ProviderPortalController extends Controller
 
         $validated = $request->validated();
         $elements = $validated['elements'];
-        $totalSeats = array_sum(array_map(fn (array $el) => (int) ($el['seats'] ?? 0), $elements));
+        $totalSeats = array_sum(array_map(fn(array $el) => (int) ($el['seats'] ?? 0), $elements));
 
         $template->forceFill([
             'name' => $validated['name'],
@@ -734,19 +761,19 @@ class ProviderPortalController extends Controller
         ]);
 
         $workspace = Workspace::query()->where('id', $validated['workspace_id'])->where('provider_id', $provider->id)->first();
-        if (! $workspace) {
+        if (!$workspace) {
             abort(403, 'Forbidden: workspace belongs to another provider.');
         }
 
         $floor = WorkspaceFloor::query()->where('id', $validated['workspace_floor_id'])->where('workspace_id', $workspace->id)->first();
-        if (! $floor) {
+        if (!$floor) {
             throw ValidationException::withMessages([
                 'workspace_floor_id' => ['Selected floor does not belong to the chosen workspace.'],
             ]);
         }
 
         $template = LayoutTemplate::query()->where('id', $validated['layout_template_id'])->where('provider_id', $provider->id)->first();
-        if (! $template) {
+        if (!$template) {
             abort(403, 'Forbidden: layout template belongs to another provider.');
         }
 
@@ -791,5 +818,116 @@ class ProviderPortalController extends Controller
         if ($template->provider_id !== $provider->id) {
             abort(403, 'Forbidden: layout template belongs to another provider.');
         }
+    }
+
+    public function reserveRequests(Request $request): View|Response
+    {
+        /** @var Provider $provider */
+        $provider = $request->attributes->get('current_provider');
+
+        return $this->renderPortalView('vendor.reserve-requests', [
+            'provider' => $provider,
+            'workspaces' => Workspace::query()->where('provider_id', $provider->id)->orderBy('name')->get(['id', 'name', 'code']),
+            'staff' => ProviderUser::query()->where('provider_id', $provider->id)->where('status', ProviderUser::STATUS_ACTIVE)->with('user:id,name,email')->get(),
+            'reserveRequests' => ReserveRequest::query()
+                ->where('provider_id', $provider->id)
+                ->with(['workspace:id,name,code', 'customer:id,name,email,mobile', 'assignedStaff.user:id,name'])
+                ->latest('id')
+                ->get(),
+        ]);
+    }
+
+    public function updateReserveRequestStatus(ReserveRequest $reserveRequest, Request $request): JsonResponse
+    {
+        return app(ProviderReserveRequestController::class)->updateStatus($reserveRequest, $request);
+    }
+
+    public function assignReserveRequest(ReserveRequest $reserveRequest, Request $request): JsonResponse
+    {
+        return app(ProviderReserveRequestController::class)->assign($reserveRequest, $request);
+    }
+
+    public function instantBookings(Request $request): View|Response
+    {
+        /** @var Provider $provider */
+        $provider = $request->attributes->get('current_provider');
+
+        return $this->renderPortalView('vendor.instant-booking-requests', [
+            'provider' => $provider,
+            'workspaces' => Workspace::query()->where('provider_id', $provider->id)->orderBy('name')->get(['id', 'name', 'code']),
+            'staff' => ProviderUser::query()->where('provider_id', $provider->id)->where('status', ProviderUser::STATUS_ACTIVE)->with('user:id,name,email')->get(),
+            'bookings' => Booking::query()
+                ->where('provider_id', $provider->id)
+                ->with(['workspace:id,name,code', 'customer:id,name,email,mobile', 'assignedStaff.user:id,name'])
+                ->latest('id')
+                ->get(),
+        ]);
+    }
+
+    public function resetPastInstantBookings(Request $request): JsonResponse
+    {
+        return app(ProviderInstantBookingController::class)->resetPast($request);
+    }
+
+    public function updateInstantBookingStatus(Booking $booking, Request $request): JsonResponse
+    {
+        return app(ProviderInstantBookingController::class)->updateStatus($booking, $request);
+    }
+
+    public function assignInstantBooking(Booking $booking, Request $request): JsonResponse
+    {
+        return app(ProviderInstantBookingController::class)->assign($booking, $request);
+    }
+
+    public function reserveRequestsReport(Request $request, ProviderReportService $reportService): View|Response|JsonResponse
+    {
+        if ($request->expectsJson()) {
+            return app(ProviderReportController::class)->reserveRequests($request);
+        }
+
+        /** @var Provider $provider */
+        $provider = $request->attributes->get('current_provider');
+        $rows = $reportService->reserveRequestsQuery($provider, $request->only(['workspace_id', 'status', 'from_date', 'to_date']))
+            ->with(['workspace.city', 'workspace.category', 'customer:id,name,email', 'assignedStaff.user:id,name'])
+            ->get();
+
+        return $this->renderPortalView('vendor.reports.reserve-requests', [
+            'provider' => $provider,
+            'workspaces' => Workspace::query()->where('provider_id', $provider->id)->orderBy('name')->get(['id', 'name', 'code']),
+            'cities' => City::query()->where('is_active', true)->orderBy('sort_order')->get(['id', 'name']),
+            'categories' => WorkspaceCategory::query()->where('is_active', true)->orderBy('sort_order')->get(['id', 'name']),
+            'rows' => $rows,
+        ]);
+    }
+
+    public function reserveRequestsReportExport(Request $request): StreamedResponse
+    {
+        return app(ProviderReportController::class)->reserveRequestsExport($request);
+    }
+
+    public function instantBookingsReport(Request $request, ProviderReportService $reportService): View|Response|JsonResponse
+    {
+        if ($request->expectsJson()) {
+            return app(ProviderReportController::class)->instantBookings($request);
+        }
+
+        /** @var Provider $provider */
+        $provider = $request->attributes->get('current_provider');
+        $rows = $reportService->instantBookingsQuery($provider, $request->only(['workspace_id', 'status', 'payment_status', 'from_date', 'to_date']))
+            ->with(['workspace.city', 'workspace.category', 'customer:id,name,email', 'assignedStaff.user:id,name'])
+            ->get();
+
+        return $this->renderPortalView('vendor.reports.instant-bookings', [
+            'provider' => $provider,
+            'workspaces' => Workspace::query()->where('provider_id', $provider->id)->orderBy('name')->get(['id', 'name', 'code']),
+            'cities' => City::query()->where('is_active', true)->orderBy('sort_order')->get(['id', 'name']),
+            'categories' => WorkspaceCategory::query()->where('is_active', true)->orderBy('sort_order')->get(['id', 'name']),
+            'rows' => $rows,
+        ]);
+    }
+
+    public function instantBookingsReportExport(Request $request): StreamedResponse
+    {
+        return app(ProviderReportController::class)->instantBookingsExport($request);
     }
 }

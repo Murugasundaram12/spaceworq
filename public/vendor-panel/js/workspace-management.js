@@ -43,6 +43,11 @@
     return `<span class="wm-status-badge wm-status-inactive">${escapeHtml(status)}</span>`;
   }
 
+  function isEligibleForReview(ws) {
+    if (!ws) return false;
+    return ws.status === "DRAFT" || ws.status === "REJECTED";
+  }
+
   function getCategoryPillClass(category) {
     if (category === "Day Pass") return "wm-category-pill pill-day-pass";
     if (category === "Meetings & Events") return "wm-category-pill pill-meetings";
@@ -170,6 +175,20 @@
                     <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"></path>
                   </svg>
                 </button>
+                ${isEligibleForReview(ws) ? `
+                <button
+                  type="button"
+                  class="wm-action-btn wm-action-review"
+                  data-action="submit-review"
+                  data-code="${safeCode}"
+                  title="Submit for Review"
+                  aria-label="Submit ${escapeHtml(ws.name)} for review"
+                >
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                    <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                  </svg>
+                </button>` : ''}
                 <button
                   type="button"
                   class="wm-action-btn wm-action-delete"
@@ -609,12 +628,37 @@
       cameraInput.value = "";
     });
 
-    grid?.addEventListener("click", function (event) {
+    grid?.addEventListener("click", async function (event) {
       const btn = event.target.closest("[data-remove-img]");
       if (!btn) return;
       const idx = Number(btn.getAttribute("data-remove-img"));
       if (!Number.isNaN(idx) && selectedImages[idx]) {
-        URL.revokeObjectURL(selectedImages[idx].url);
+        const target = selectedImages[idx];
+        if (target.isExisting && target.id && target.workspaceId && IS_SERVER_MODE && SERVER.routes?.imagesDeleteTemplate) {
+          const delUrl = SERVER.routes.imagesDeleteTemplate
+            .replace("__ID__", String(target.workspaceId))
+            .replace("__IMG__", String(target.id));
+          try {
+            const resp = await fetch(delUrl, {
+              method: "DELETE",
+              headers: { Accept: "application/json", "X-CSRF-TOKEN": CSRF_TOKEN },
+            });
+            if (!resp.ok) {
+              const err = await resp.json().catch(() => ({}));
+              window.alert(err.message || "Unable to delete workspace image.");
+              return;
+            }
+          } catch (_) {
+            window.alert("Network error deleting workspace image.");
+            return;
+          }
+          const ws = state.workspaces.find((w) => w.id === target.workspaceId);
+          if (ws && Array.isArray(ws.images)) {
+            ws.images = ws.images.filter((img) => img.id !== target.id);
+          }
+        } else if (target.url && target.url.startsWith("blob:")) {
+          URL.revokeObjectURL(target.url);
+        }
         selectedImages.splice(idx, 1);
         renderSelectedImages();
       }
@@ -857,11 +901,23 @@
     const drawerTitle = document.getElementById("newWorkspaceDrawerLabel");
     const submitBtn = document.getElementById("wsSubmitBtn");
     const editor = document.getElementById("wsDescriptionEditor");
+    const reviewBtn = document.getElementById("wsSubmitReviewBtn");
 
     if (editCodeInput) editCodeInput.value = "";
     if (drawerTitle) drawerTitle.textContent = "Add New Workspace";
     if (submitBtn) submitBtn.textContent = "Create";
     if (editor) editor.innerHTML = "";
+    if (reviewBtn) {
+      reviewBtn.style.display = "none";
+      reviewBtn.onclick = null;
+      reviewBtn.disabled = false;
+    }
+
+    const rejectionNotice = document.getElementById("wsRejectionNotice");
+    if (rejectionNotice) {
+      rejectionNotice.style.display = "none";
+      rejectionNotice.innerHTML = "";
+    }
 
     setActiveWorkspaceType("Long-term Leasing", "Coworking Space");
     renderWorkingHours();
@@ -870,7 +926,9 @@
     if (taxRateWrap) taxRateWrap.classList.remove("visible");
 
     selectedImages.forEach(function (img) {
-      URL.revokeObjectURL(img.url);
+      if (img.url && img.url.startsWith("blob:")) {
+        URL.revokeObjectURL(img.url);
+      }
     });
     selectedImages = [];
     renderSelectedImages();
@@ -1014,6 +1072,67 @@
     const confirmDeleteBtn = document.getElementById("confirmDeleteWorkspaceBtn");
 
     let pendingDeleteId = null;
+    let isSubmittingReview = false;
+
+    async function handleReviewSubmission(wsId, triggerBtn) {
+      if (isSubmittingReview || !IS_SERVER || !wsId) return;
+      const workspace = state.workspaces.find(function (item) {
+        return String(item.id) === String(wsId) || String(item.code) === String(wsId);
+      });
+      if (!workspace || !isEligibleForReview(workspace)) return;
+
+      isSubmittingReview = true;
+      if (triggerBtn) {
+        triggerBtn.disabled = true;
+      }
+
+      const url = SERVER.routes.submitReviewTemplate.replace("__ID__", workspace.id);
+
+      try {
+        const resp = await fetch(url, {
+          method: "POST",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+            "X-CSRF-TOKEN": CSRF_TOKEN,
+          },
+          body: JSON.stringify({}),
+        });
+
+        const resData = await resp.json().catch(function () { return {}; });
+        if (!resp.ok) {
+          window.alert(resData.message || "Failed to submit workspace for review.");
+          return;
+        }
+
+        // Update local workspace state
+        workspace.status = "In Review";
+        workspace.approval_status = "PENDING";
+        workspace.updatedAt = formatCurrentTimestamp();
+
+        // Refresh UI
+        updateSummaryChips();
+        renderTable();
+
+        const reviewBtn = document.getElementById("wsSubmitReviewBtn");
+        if (reviewBtn) reviewBtn.style.display = "none";
+        const statusInput = document.getElementById("wsStatusInput");
+        if (statusInput) statusInput.value = "In Review";
+
+        if (drawerEl && window.bootstrap?.Offcanvas.getInstance(drawerEl)) {
+          window.bootstrap.Offcanvas.getInstance(drawerEl).hide();
+        }
+
+        window.alert(resData.message || "Workspace submitted for Super Admin review.");
+      } catch (err) {
+        window.alert("Network error submitting workspace for review.");
+      } finally {
+        isSubmittingReview = false;
+        if (triggerBtn) {
+          triggerBtn.disabled = false;
+        }
+      }
+    }
 
     tbody?.addEventListener("click", function (event) {
       const btn = event.target.closest(".wm-action-btn");
@@ -1061,9 +1180,48 @@
           document.getElementById("wsDescriptionEditor").innerHTML = workspace.description_html || "";
         }
         setActiveWorkspaceType(workspace.category, workspace.subcategory);
+        selectedImages = Array.isArray(workspace.images)
+          ? workspace.images.map(function (img) {
+            return {
+              id: img.id,
+              workspaceId: workspace.id,
+              name: img.name || "Image",
+              url: img.url,
+              isExisting: true,
+            };
+          })
+          : [];
+        renderSelectedImages();
         document.getElementById("newWorkspaceDrawerLabel").textContent = "Edit Workspace";
         document.getElementById("wsSubmitBtn").textContent = "Save Changes";
+
+        const rejectionNotice = document.getElementById("wsRejectionNotice");
+        if (rejectionNotice) {
+          if (workspace.status === "REJECTED" && workspace.latest_rejection_notes) {
+            rejectionNotice.innerHTML = `<strong>Rejection Feedback:</strong> ${escapeHtml(workspace.latest_rejection_notes)}<div class="mt-1 text-muted">Update your workspace details and click &quot;Submit for Review&quot; to resubmit.</div>`;
+            rejectionNotice.style.display = "block";
+          } else {
+            rejectionNotice.style.display = "none";
+            rejectionNotice.innerHTML = "";
+          }
+        }
+
+        const reviewBtn = document.getElementById("wsSubmitReviewBtn");
+        if (reviewBtn) {
+          if (isEligibleForReview(workspace)) {
+            reviewBtn.style.display = "inline-flex";
+            reviewBtn.onclick = function () {
+              handleReviewSubmission(workspace.id, reviewBtn);
+            };
+          } else {
+            reviewBtn.style.display = "none";
+            reviewBtn.onclick = null;
+          }
+        }
+
         window.bootstrap?.Offcanvas.getOrCreateInstance(drawerEl).show();
+      } else if (action === "submit-review") {
+        handleReviewSubmission(workspace.id, btn);
       } else if (action === "delete" && deleteModalEl) {
         pendingDeleteId = workspace.id;
         if (deleteNameEl) deleteNameEl.textContent = workspace.name;

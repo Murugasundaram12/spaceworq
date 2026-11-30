@@ -44,6 +44,7 @@
       : ($providerRecord?->owner_user_id === $currentUser?->id ? 'Provider Owner' : 'Provider Staff');
     $avatarChar = strtoupper(substr((string) ($currentUser?->first_name ?: $displayEmail), 0, 1)) ?: 'A';
     $layoutActive = in_array($activeMenu, ['templates', 'template-mapping'], true);
+    $reportsActive = in_array($activeMenu, ['reports-reserve', 'reports-instant'], true);
   @endphp
 
   <div class="admin-shell">
@@ -224,6 +225,54 @@
               </span>
               <span class="sidebar-nav-text">Roles</span>
             </a>
+
+            <a href="{{ route('provider.reserve-requests.index') }}" class="sidebar-nav-link {{ $activeMenu === 'reserve-requests' ? 'active' : '' }}" title="Reserve Requests">
+              <span class="sidebar-nav-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="4" y="4" width="16" height="17" rx="2"></rect>
+                  <path d="M9 2h6v4H9z"></path>
+                  <path d="M9 13l2 2 4-4"></path>
+                </svg>
+              </span>
+              <span class="sidebar-nav-text">Reserve Requests</span>
+            </a>
+
+            <a href="{{ route('provider.instant-bookings.index') }}" class="sidebar-nav-link {{ $activeMenu === 'instant-bookings' ? 'active' : '' }}" title="Instant Booking Requests">
+              <span class="sidebar-nav-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                </svg>
+              </span>
+              <span class="sidebar-nav-text">Instant Booking Requests</span>
+            </a>
+
+            <!-- Collapsible Reports Group -->
+            <button
+              type="button"
+              class="sidebar-nav-link {{ $reportsActive ? 'active' : '' }}"
+              data-bs-toggle="collapse"
+              data-bs-target="#reportsSubmenu"
+              aria-expanded="{{ $reportsActive ? 'true' : 'false' }}"
+              aria-controls="reportsSubmenu"
+              title="Reports"
+            >
+              <span class="sidebar-nav-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                  <path d="M8 16v-4"></path>
+                  <path d="M12 16V8"></path>
+                  <path d="M16 16v-6"></path>
+                </svg>
+              </span>
+              <span class="sidebar-nav-text">Reports</span>
+              <svg class="sidebar-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+            <ul id="reportsSubmenu" class="sidebar-submenu collapse {{ $reportsActive ? 'show' : '' }}">
+              <li><a href="{{ route('provider.reports.reserve-requests') }}" class="sidebar-submenu-link {{ $activeMenu === 'reports-reserve' ? 'active' : '' }}">Reservation Requests Report</a></li>
+              <li><a href="{{ route('provider.reports.instant-bookings') }}" class="sidebar-submenu-link {{ $activeMenu === 'reports-instant' ? 'active' : '' }}">Instant Booking Requests Report</a></li>
+            </ul>
 
             <!-- Collapsible Layout Designer Group -->
             <button

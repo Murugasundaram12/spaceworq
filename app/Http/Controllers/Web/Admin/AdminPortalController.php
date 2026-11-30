@@ -15,6 +15,7 @@ use App\Models\SupportTicket;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceApprovalHistory;
+use App\Models\WorkspaceImage;
 use App\Models\WorkspaceReview;
 use App\Notifications\ProviderApprovalNotification;
 use App\Services\Admin\ReviewModerationService;
@@ -25,6 +26,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -188,6 +190,43 @@ class AdminPortalController extends Controller
         ]);
     }
 
+    public function showWorkspace(Workspace $workspace): View|Response
+    {
+        $workspace->load([
+            'provider:id,company_name,brand_name,business_email,business_phone,status,kyc_status,owner_user_id',
+            'provider.owner:id,name,email,mobile',
+            'category:id,code,name',
+            'subcategory:id,code,name',
+            'city:id,name,slug',
+            'locality:id,name',
+            'amenities:id,name,icon_key',
+            'images' => fn ($q) => $q->orderBy('sort_order'),
+            'floors',
+            'listingConfigs',
+            'approvalHistories.actor:id,name,email',
+        ]);
+
+        return $this->renderPortalView('admin.workspaces.show', [
+            'workspace' => $workspace,
+        ]);
+    }
+
+    public function showWorkspaceImage(Workspace $workspace, WorkspaceImage $image): StreamedResponse
+    {
+        if ($image->workspace_id !== $workspace->id) {
+            abort(404, 'Workspace image not found.');
+        }
+
+        $disk = Storage::disk($image->disk ?: 'local');
+        if (! $disk->exists($image->storage_path)) {
+            abort(404, 'Image file not found.');
+        }
+
+        return $disk->response($image->storage_path, $image->original_filename, [
+            'Content-Type' => $image->mime_type,
+        ]);
+    }
+
     public function decideWorkspace(Workspace $workspace, Request $request): JsonResponse|RedirectResponse
     {
         $validated = $request->validate([
@@ -199,11 +238,27 @@ class AdminPortalController extends Controller
         $decision = $validated['decision'];
 
         if ($decision === 'APPROVE') {
+            if ($workspace->status === Workspace::STATUS_ACTIVE && $workspace->approval_status === Workspace::APPROVAL_APPROVED) {
+                $message = "Workspace [{$workspace->name}] is already APPROVED and ACTIVE.";
+                if ($request->expectsJson()) {
+                    return response()->json(['message' => $message, 'status' => $workspace->status]);
+                }
+                return back()->with('status', $message);
+            }
+
             if (! $workspace->provider || ! $workspace->provider->isVerifiedAndActive()) {
                 throw ValidationException::withMessages([
                     'provider' => ['Provider account must be ACTIVE and KYC VERIFIED before approving a workspace.'],
                 ]);
             }
+        }
+
+        if ($decision === 'REJECT' && $workspace->status === Workspace::STATUS_REJECTED && $workspace->approval_status === Workspace::APPROVAL_REJECTED) {
+            $message = "Workspace [{$workspace->name}] is already REJECTED.";
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $message, 'status' => $workspace->status]);
+            }
+            return back()->with('status', $message);
         }
 
         DB::transaction(function () use ($workspace, $decision, $validated, $request): void {

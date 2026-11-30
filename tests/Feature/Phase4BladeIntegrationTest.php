@@ -255,8 +255,9 @@ class Phase4BladeIntegrationTest extends TestCase
         $this->get(route('provider.dashboard'))
             ->assertOk()
             ->assertSee('kpiAllWorkspaces', false)
-            ->assertDontSee('Reserve Requests')
-            ->assertDontSee('Instant Booking Requests');
+            ->assertSee('Reserve Requests')
+            ->assertSee('Instant Booking Requests')
+            ->assertSee('Reports');
 
         $this->get(route('provider.workspaces.index'))
             ->assertOk()

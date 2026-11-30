@@ -47,7 +47,12 @@
           @forelse ($workspaces as $ws)
             <tr>
               <td>
-                <div class="fw-semibold">{{ $ws->name }}</div>
+                <div class="fw-semibold">
+                  <a href="{{ route('admin.workspaces.show', $ws) }}" class="text-decoration-none text-dark"
+                    title="Inspect workspace details">
+                    {{ $ws->name }}
+                  </a>
+                </div>
                 <div class="small text-muted">{{ $ws->code }} · {{ $ws->provider?->company_name ?: 'Provider' }}</div>
               </td>
               <td>
@@ -55,7 +60,8 @@
                 <div class="small text-muted">{{ $ws->city?->name ?: '—' }}</div>
               </td>
               <td>
-                <span class="wm-status-badge {{ $ws->status === 'ACTIVE' ? 'wm-status-active' : ($ws->status === 'In Review' ? 'wm-status-review' : 'wm-status-inactive') }}">
+                <span
+                  class="wm-status-badge {{ $ws->status === 'ACTIVE' ? 'wm-status-active' : ($ws->status === 'In Review' ? 'wm-status-review' : 'wm-status-inactive') }}">
                   {{ $ws->status }}
                 </span>
               </td>
@@ -63,17 +69,23 @@
                 <span class="wm-category-pill">{{ $ws->approval_status }}</span>
               </td>
               <td>
-                <form method="POST" action="{{ route('admin.workspaces.decision', $ws) }}" class="d-flex flex-wrap gap-2 align-items-center">
-                  @csrf
-                  <select name="decision" class="form-select form-select-sm" style="width:130px;">
-                    <option value="APPROVE">APPROVE</option>
-                    <option value="REJECT">REJECT</option>
-                    <option value="SUSPEND">SUSPEND</option>
-                    <option value="UNPUBLISH">UNPUBLISH</option>
-                  </select>
-                  <input type="text" name="notes" class="form-control form-control-sm" style="width:165px;" placeholder="Notes (required if reject)" />
-                  <button type="submit" class="btn btn-sm btn-primary">Apply</button>
-                </form>
+                <div class="d-flex flex-wrap gap-2 align-items-center">
+                  <a href="{{ route('admin.workspaces.show', $ws) }}" class="btn btn-sm btn-outline-secondary"
+                    title="View details, images &amp; floors">Inspect</a>
+                  <form method="POST" action="{{ route('admin.workspaces.decision', $ws) }}"
+                    class="d-flex flex-wrap gap-2 align-items-center">
+                    @csrf
+                    <select name="decision" class="form-select form-select-sm" style="width:130px;">
+                      <option value="APPROVE">APPROVE</option>
+                      <option value="REJECT">REJECT</option>
+                      <option value="SUSPEND">SUSPEND</option>
+                      <option value="UNPUBLISH">UNPUBLISH</option>
+                    </select>
+                    <input type="text" name="notes" class="form-control form-control-sm" style="width:165px;"
+                      placeholder="Notes (required if reject)" />
+                    <button type="submit" class="btn btn-sm btn-primary">Apply</button>
+                  </form>
+                </div>
               </td>
             </tr>
           @empty

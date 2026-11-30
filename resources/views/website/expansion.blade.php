@@ -328,7 +328,7 @@
               <li class="exp-city-item active" data-city="all">All Cities</li>
               <li class="exp-city-item" data-city="bengaluru">Bengaluru</li>
               <li class="exp-city-item" data-city="mumbai">Mumbai</li>
-              <li class="exp-city-item" data-city="delhi">Delhi NCR</li>
+              <li class="exp-city-item" data-city="delhi-ncr">Delhi NCR</li>
               <li class="exp-city-item" data-city="chennai">Chennai</li>
               <li class="exp-city-item" data-city="hyderabad">Hyderabad</li>
               <li class="exp-city-item" data-city="pune">Pune</li>
@@ -487,6 +487,7 @@
       @php
         $__expItems = $workspaces->map(function ($w) {
           $cfg = $w->listingConfigs->first();
+          $primaryImg = $w->images->firstWhere('is_primary', true) ?? $w->images->first();
           return [
             'id' => $w->id,
             'name' => $w->name,
@@ -496,7 +497,9 @@
             'subtypeLabel' => $w->subcategory?->name ?? 'New Building',
             'seats' => $w->total_seats,
             'price' => $cfg?->price_per_sqft ?? $cfg?->price_per_month ?? null,
-            'image' => asset('assets/images/space2.png'),
+            'image' => $primaryImg
+              ? route('api.v1.workspaces.published.image', ['workspace' => $w->id, 'image' => $primaryImg->id], false)
+              : asset('assets/images/space2.png'),
           ];
         })->values();
       @endphp
@@ -514,7 +517,10 @@
       function renderExpansionSpaces() {
         if (!expResultsContainer) return;
         let filtered = expansionData.filter(item => {
-          if (expState.city !== 'all' && item.city.toLowerCase() !== expState.city.toLowerCase()) return false;
+          if (expState.city !== 'all') {
+            const normCity = item.city.toLowerCase().replace(/\s+/g, '-');
+            if (normCity !== expState.city.toLowerCase() && item.city.toLowerCase() !== expState.city.toLowerCase()) return false;
+          }
           if (expState.subtype !== 'ALL' && item.subtype !== expState.subtype) return false;
           if (expState.query && !`${item.name} ${item.city} ${item.locality}`.toLowerCase().includes(expState.query.toLowerCase())) return false;
           return true;

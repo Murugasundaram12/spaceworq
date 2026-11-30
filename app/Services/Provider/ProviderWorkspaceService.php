@@ -219,8 +219,21 @@ class ProviderWorkspaceService
 
     public function submitForReview(Workspace $workspace, User $actor): Workspace
     {
+        $workspace->loadMissing('provider');
+        if (! $workspace->provider || ! $workspace->provider->isVerifiedAndActive()) {
+            throw ValidationException::withMessages([
+                'provider' => ['Only active, KYC-verified providers can submit workspaces for review.'],
+            ]);
+        }
+
         if ($workspace->status === Workspace::STATUS_IN_REVIEW) {
             return $workspace->fresh();
+        }
+
+        if (! in_array($workspace->status, [Workspace::STATUS_DRAFT, Workspace::STATUS_REJECTED], true)) {
+            throw ValidationException::withMessages([
+                'status' => ['Only DRAFT or REJECTED workspaces can be submitted for review.'],
+            ]);
         }
 
         $fromStatus = $workspace->status;

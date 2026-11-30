@@ -98,6 +98,7 @@ Route::prefix('provider')->name('provider.')->group(function (): void {
                 Route::delete('/{workspace}', [ProviderPortalController::class, 'destroyWorkspace'])->name('destroy');
                 Route::post('/{workspace}/submit-review', [ProviderPortalController::class, 'submitWorkspaceForReview'])->name('submit-review');
                 Route::post('/{workspace}/images', [ProviderPortalController::class, 'uploadWorkspaceImage'])->name('images.store');
+                Route::get('/{workspace}/images/{image}/file', [ProviderPortalController::class, 'showWorkspaceImage'])->name('images.show');
                 Route::delete('/{workspace}/images/{image}', [ProviderPortalController::class, 'deleteWorkspaceImage'])->name('images.destroy');
             });
 
@@ -117,6 +118,26 @@ Route::prefix('provider')->name('provider.')->group(function (): void {
                 Route::post('/', [ProviderPortalController::class, 'storeRole'])->name('store');
                 Route::patch('/{role}', [ProviderPortalController::class, 'updateRole'])->name('update');
                 Route::delete('/{role}', [ProviderPortalController::class, 'destroyRole'])->name('destroy');
+            });
+
+            Route::middleware('provider.permission:providers.reserveRequests.view')->prefix('reserve-requests')->name('reserve-requests.')->group(function (): void {
+                Route::get('/', [ProviderPortalController::class, 'reserveRequests'])->name('index');
+                Route::patch('/{reserveRequest}/status', [ProviderPortalController::class, 'updateReserveRequestStatus'])->name('status');
+                Route::post('/{reserveRequest}/assign', [ProviderPortalController::class, 'assignReserveRequest'])->name('assign');
+            });
+
+            Route::middleware('provider.permission:providers.instantBookingRequests.view')->prefix('instant-bookings')->name('instant-bookings.')->group(function (): void {
+                Route::get('/', [ProviderPortalController::class, 'instantBookings'])->name('index');
+                Route::post('/reset-past', [ProviderPortalController::class, 'resetPastInstantBookings'])->name('reset-past');
+                Route::patch('/{booking}/status', [ProviderPortalController::class, 'updateInstantBookingStatus'])->name('status');
+                Route::post('/{booking}/assign', [ProviderPortalController::class, 'assignInstantBooking'])->name('assign');
+            });
+
+            Route::middleware('provider.permission:providers.reports.view')->prefix('reports')->name('reports.')->group(function (): void {
+                Route::get('/reserve-requests', [ProviderPortalController::class, 'reserveRequestsReport'])->name('reserve-requests');
+                Route::get('/reserve-requests/export', [ProviderPortalController::class, 'reserveRequestsReportExport'])->name('reserve-requests.export');
+                Route::get('/instant-bookings', [ProviderPortalController::class, 'instantBookingsReport'])->name('instant-bookings');
+                Route::get('/instant-bookings/export', [ProviderPortalController::class, 'instantBookingsReportExport'])->name('instant-bookings.export');
             });
 
             Route::middleware('provider.permission:providers.layoutDesigner.view')->prefix('templates')->name('templates.')->group(function (): void {
@@ -157,6 +178,8 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
 
         Route::middleware('permission:admin.workspaces.approve')->group(function (): void {
             Route::get('/workspaces', [AdminPortalController::class, 'workspaces'])->name('workspaces.index');
+            Route::get('/workspaces/{workspace}', [AdminPortalController::class, 'showWorkspace'])->name('workspaces.show');
+            Route::get('/workspaces/{workspace}/images/{image}/file', [AdminPortalController::class, 'showWorkspaceImage'])->name('workspaces.images.show');
             Route::post('/workspaces/{workspace}/decision', [AdminPortalController::class, 'decideWorkspace'])->name('workspaces.decision');
         });
 

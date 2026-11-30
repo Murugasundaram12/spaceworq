@@ -56,7 +56,7 @@ class WebsiteController extends Controller
                 ? Workspace::query()
                     ->published()
                     ->whereHas('subcategory', fn ($q) => $q->whereIn('code', ['OFFICE_COMMERCIAL', 'NEW_BUILDING']))
-                    ->with(['city', 'locality', 'subcategory', 'listingConfigs'])
+                    ->with(['city', 'locality', 'subcategory', 'listingConfigs', 'images'])
                     ->latest('id')
                     ->get()
                 : collect(),

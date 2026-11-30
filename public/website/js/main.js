@@ -1,12 +1,43 @@
 // SpaceWorq - Interactive Logic & UI Controller
 document.addEventListener('DOMContentLoaded', () => {
-  if (typeof SpaceWorqData !== 'undefined' && window.__SPACEWORQ_SERVER_DATA__) {
-    const srv = window.__SPACEWORQ_SERVER_DATA__;
-    if (Array.isArray(srv.cities) && srv.cities.length > 0) {
-      SpaceWorqData.cities = srv.cities;
-    }
-    if (Array.isArray(srv.workspaces) && srv.workspaces.length > 0) {
-      SpaceWorqData.workspaces = srv.workspaces;
+  const CANONICAL_CATEGORIES = {
+    'LONG_TERM_LEASING': 'LONG_TERM_LEASING',
+    'longterm': 'LONG_TERM_LEASING',
+    'DAY_PASS': 'DAY_PASS',
+    'daypass': 'DAY_PASS',
+    'MEETINGS_EVENTS': 'MEETINGS_EVENTS',
+    'meetings': 'MEETINGS_EVENTS',
+    'VIRTUAL_OFFICE': 'VIRTUAL_OFFICE',
+    'virtual': 'VIRTUAL_OFFICE',
+  };
+
+  function normalizeCategory(cat) {
+    if (!cat) return '';
+    return CANONICAL_CATEGORIES[cat] || cat;
+  }
+
+  function normalizeCityKey(val) {
+    if (!val) return '';
+    const v = String(val).trim().toLowerCase();
+    if (v === 'delhi' || v === 'delhi ncr' || v === 'delhi-ncr') return 'delhi-ncr';
+    return v;
+  }
+
+  if (typeof SpaceWorqData !== 'undefined') {
+    // Preserve static fallback dataset in memory for explicit demo reference if needed
+    SpaceWorqData.demoWorkspaces = Array.isArray(SpaceWorqData.workspaces) ? [...SpaceWorqData.workspaces] : [];
+
+    if (window.__SPACEWORQ_SERVER_DATA__) {
+      const srv = window.__SPACEWORQ_SERVER_DATA__;
+      if (Array.isArray(srv.cities)) {
+        SpaceWorqData.cities = srv.cities;
+      }
+      // When the server explicitly supplies a workspace array (including an empty array []),
+      // treat that server data as authoritative rather than falling back to demo records.
+      if (Array.isArray(srv.workspaces)) {
+        SpaceWorqData.workspaces = srv.workspaces;
+        SpaceWorqData.isServerAuthoritative = true;
+      }
     }
   }
 
@@ -220,7 +251,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (partnerDropdownMenu) partnerDropdownMenu.classList.remove('open');
       if (partnerDropdownItem) partnerDropdownItem.classList.remove('open');
       toggleDrawer(false);
-      
+
       const title = link.querySelector('.partner-item-title, strong')?.textContent || 'Partner Program';
       showToast(`Selected "${title}". Opening Partner Consultation...`);
       openModal(consultationModal);
@@ -243,10 +274,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const cityName = e.currentTarget.dataset.name;
       state.selectedCity = city;
       citySelectorLabel.textContent = cityName;
-      
+
       document.querySelectorAll('.city-dropdown-item').forEach(i => i.classList.remove('selected'));
       e.currentTarget.classList.add('selected');
-      
+
       cityDropdown.classList.remove('open');
       renderFeaturedCities();
       filterAndRenderWorkspaces();
@@ -263,7 +294,7 @@ document.addEventListener('DOMContentLoaded', () => {
       chip.classList.add('active');
       const cat = chip.dataset.category;
       state.selectedCategory = cat;
-      
+
       // Sync with catalog category tabs
       tabFilterBtns.forEach(btn => {
         btn.classList.toggle('active', btn.dataset.category === cat);
@@ -280,7 +311,7 @@ document.addEventListener('DOMContentLoaded', () => {
     searchInput.addEventListener('input', (e) => {
       const q = e.target.value.trim();
       state.searchQuery = q;
-      
+
       if (clearSearchBtn) {
         clearSearchBtn.classList.toggle('visible', q.length > 0);
       }
@@ -307,9 +338,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function buildSearchSuggestions(query) {
     const qLower = query.toLowerCase();
-    const matches = SpaceWorqData.workspaces.filter(s => 
-      s.name.toLowerCase().includes(qLower) || 
-      s.city.toLowerCase().includes(qLower) || 
+    const matches = SpaceWorqData.workspaces.filter(s =>
+      s.name.toLowerCase().includes(qLower) ||
+      s.city.toLowerCase().includes(qLower) ||
       s.locality.toLowerCase().includes(qLower)
     ).slice(0, 5);
 
@@ -361,7 +392,8 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderFeaturedCities() {
     if (!citiesGrid) return;
     citiesGrid.innerHTML = SpaceWorqData.cities.map(c => {
-      const isActive = state.selectedCity.toLowerCase() === c.name.toLowerCase();
+      const targetCity = normalizeCityKey(state.selectedCity);
+      const isActive = targetCity !== 'all' && (targetCity === normalizeCityKey(c.id) || targetCity === normalizeCityKey(c.name));
       return `
         <div class="city-card ${isActive ? 'active' : ''}" data-city="${c.id}" data-name="${c.name}">
           <img src="${c.image}" alt="${c.name} Workspace" loading="lazy" />
@@ -385,7 +417,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         renderFeaturedCities();
         filterAndRenderWorkspaces();
-        
+
         const catalogEl = document.getElementById('workspacesCatalog');
         if (catalogEl) {
           catalogEl.scrollIntoView({ behavior: 'smooth' });
@@ -435,12 +467,12 @@ document.addEventListener('DOMContentLoaded', () => {
       elem.addEventListener('click', (e) => {
         const cat = elem.dataset.category;
         state.selectedCategory = cat;
-        
+
         // Update quick chips
         quickNavChips.forEach(c => c.classList.toggle('active', c.dataset.category === cat));
         // Update catalog tabs
         tabFilterBtns.forEach(btn => btn.classList.toggle('active', btn.dataset.category === cat));
-        
+
         filterAndRenderWorkspaces();
         const catalogEl = document.getElementById('workspacesCatalog');
         if (catalogEl) catalogEl.scrollIntoView({ behavior: 'smooth' });
@@ -549,39 +581,44 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Filter by category
     if (state.selectedCategory && state.selectedCategory !== 'all') {
-      list = list.filter(item => item.category === state.selectedCategory);
+      const selectedCanonical = normalizeCategory(state.selectedCategory);
+      list = list.filter(item => normalizeCategory(item.category) === selectedCanonical);
     }
 
     // Filter by city
     if (state.selectedCity && state.selectedCity !== 'all') {
-      list = list.filter(item => item.city.toLowerCase() === state.selectedCity.toLowerCase());
+      const targetCity = normalizeCityKey(state.selectedCity);
+      list = list.filter(item =>
+        normalizeCityKey(item.citySlug) === targetCity ||
+        normalizeCityKey(item.city) === targetCity
+      );
     }
 
     // Filter by query
     if (state.searchQuery) {
       const q = state.searchQuery.toLowerCase();
-      list = list.filter(item => 
-        item.name.toLowerCase().includes(q) ||
-        item.city.toLowerCase().includes(q) ||
-        item.locality.toLowerCase().includes(q) ||
-        item.nearBy.toLowerCase().includes(q)
+      list = list.filter(item =>
+        (item.name || '').toLowerCase().includes(q) ||
+        (item.city || '').toLowerCase().includes(q) ||
+        (item.locality || '').toLowerCase().includes(q) ||
+        (item.nearBy || '').toLowerCase().includes(q)
       );
     }
 
     // Filter by amenities (must match all selected)
     if (state.selectedAmenities.length > 0) {
-      list = list.filter(item => 
-        state.selectedAmenities.every(am => item.amenities.includes(am))
+      list = list.filter(item =>
+        state.selectedAmenities.every(am => Array.isArray(item.amenities) && item.amenities.includes(am))
       );
     }
 
     // Sort
     if (state.sortBy === 'priceLowHigh') {
-      list.sort((a, b) => (a.priceMonth || a.priceDay) - (b.priceMonth || b.priceDay));
+      list.sort((a, b) => (a.priceMonth ?? a.priceDay ?? a.priceMeetingHour ?? 99999999) - (b.priceMonth ?? b.priceDay ?? b.priceMeetingHour ?? 99999999));
     } else if (state.sortBy === 'priceHighLow') {
-      list.sort((a, b) => (b.priceMonth || b.priceDay) - (a.priceMonth || a.priceDay));
+      list.sort((a, b) => (b.priceMonth ?? b.priceDay ?? b.priceMeetingHour ?? 0) - (a.priceMonth ?? a.priceDay ?? a.priceMeetingHour ?? 0));
     } else if (state.sortBy === 'rating') {
-      list.sort((a, b) => b.rating - a.rating || b.reviews - a.reviews);
+      list.sort((a, b) => (b.rating || 0) - (a.rating || 0) || (b.reviews || 0) - (a.reviews || 0));
     }
 
     // Update Counter
@@ -590,16 +627,35 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Check if clear filters button should show
-    const isFiltered = state.selectedCategory !== 'all' || 
-                       state.selectedCity !== 'all' || 
-                       state.searchQuery !== '' || 
-                       state.selectedAmenities.length > 0;
+    const isFiltered = state.selectedCategory !== 'all' ||
+      state.selectedCity !== 'all' ||
+      state.searchQuery !== '' ||
+      state.selectedAmenities.length > 0;
     if (clearFiltersBtn) {
       clearFiltersBtn.style.display = isFiltered ? 'inline-block' : 'none';
     }
 
     // Render Cards
     if (list.length === 0) {
+      if (SpaceWorqData.workspaces.length === 0) {
+        workspacesGrid.innerHTML = `
+          <div style="grid-column: 1 / -1; text-align: center; padding: 48px 20px; background: #FFF; border-radius: 16px; border: 1px solid var(--border-color);">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="1.5" style="margin-bottom: 12px;">
+              <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+              <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+            </svg>
+            <h3 style="font-size: 1.25rem; font-weight: 700; color: var(--text-heading); margin-bottom: 8px;">No Workspaces Available Yet</h3>
+            <p style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 20px;">We are actively onboarding premier workspace partners across key cities. Check back soon or request enterprise consultation.</p>
+            <button class="btn-primary open-consultation-btn">Request Enterprise Consultation</button>
+          </div>
+        `;
+        const consultBtn = workspacesGrid.querySelector('.open-consultation-btn');
+        if (consultBtn && consultationModal) {
+          consultBtn.addEventListener('click', () => openModal(consultationModal));
+        }
+        return;
+      }
+
       workspacesGrid.innerHTML = `
         <div style="grid-column: 1 / -1; text-align: center; padding: 48px 20px; background: #FFF; border-radius: 16px; border: 1px solid var(--border-color);">
           <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="1.5" style="margin-bottom: 12px;">
@@ -619,24 +675,55 @@ document.addEventListener('DOMContentLoaded', () => {
     workspacesGrid.innerHTML = list.map(space => {
       const isFav = state.savedSpaces.has(space.id);
       const isCompared = state.comparedSpaces.has(space.id);
-      const img = space.images[0] || 'assets/images/space1.png';
-      
+      const img = (Array.isArray(space.images) && space.images[0]) || space.image || 'assets/images/space1.png';
+
       // Determine pricing string based on category
       let priceLabel = '';
       let priceSub = '';
-      if (space.category === 'DAY_PASS') {
-        priceLabel = `${formatCurrency(space.priceDay)}`;
-        priceSub = 'per person / day';
-      } else if (space.category === 'MEETINGS_EVENTS') {
-        priceLabel = `${formatCurrency(space.priceMeetingHour)}`;
-        priceSub = 'per hour';
-      } else if (space.category === 'VIRTUAL_OFFICE') {
-        priceLabel = `${formatCurrency(space.priceMonth)}`;
-        priceSub = 'per month (Annual plan)';
+      const catCanonical = normalizeCategory(space.category);
+      if (catCanonical === 'DAY_PASS') {
+        if (space.priceDay !== null && space.priceDay !== undefined) {
+          priceLabel = `${formatCurrency(space.priceDay)}`;
+          priceSub = 'per person / day';
+        } else {
+          priceLabel = 'On Request';
+          priceSub = 'Contact for pricing';
+        }
+      } else if (catCanonical === 'MEETINGS_EVENTS') {
+        if (space.priceMeetingHour !== null && space.priceMeetingHour !== undefined) {
+          priceLabel = `${formatCurrency(space.priceMeetingHour)}`;
+          priceSub = 'per hour';
+        } else if (space.priceDay !== null && space.priceDay !== undefined) {
+          priceLabel = `${formatCurrency(space.priceDay)}`;
+          priceSub = 'per day';
+        } else {
+          priceLabel = 'On Request';
+          priceSub = 'Contact for pricing';
+        }
+      } else if (catCanonical === 'VIRTUAL_OFFICE') {
+        if (space.priceMonth !== null && space.priceMonth !== undefined) {
+          priceLabel = `${formatCurrency(space.priceMonth)}`;
+          priceSub = 'per month (Annual plan)';
+        } else {
+          priceLabel = 'On Request';
+          priceSub = 'Contact for pricing';
+        }
       } else {
-        priceLabel = `${formatCurrency(space.priceMonth)}`;
-        priceSub = 'per desk / month';
+        if (space.priceMonth !== null && space.priceMonth !== undefined) {
+          priceLabel = `${formatCurrency(space.priceMonth)}`;
+          priceSub = 'per desk / month';
+        } else if (space.priceDay !== null && space.priceDay !== undefined) {
+          priceLabel = `${formatCurrency(space.priceDay)}`;
+          priceSub = 'per person / day';
+        } else {
+          priceLabel = 'On Request';
+          priceSub = 'Contact for pricing';
+        }
       }
+
+      const availKey = space.availability || 'available';
+      const availLabel = availKey === 'available' ? 'Available' : (availKey === 'unavailable' ? 'Unavailable' : 'Filling Fast');
+      const typeLabel = space.typeLabel || space.categoryLabel || 'Workspace';
 
       return `
         <div class="workspace-card" data-id="${space.id}">
@@ -650,8 +737,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 </svg>
                 Verified
               </span>
-              <span class="badge-availability ${space.availability}">
-                ${space.availability === 'available' ? 'Available' : 'Filling Fast'}
+              <span class="badge-availability ${availKey}">
+                ${availLabel}
               </span>
             </div>
             <button class="favorite-btn ${isFav ? 'active' : ''}" data-id="${space.id}" title="${isFav ? 'Remove from Vault' : 'Save to Vault'}">
@@ -663,7 +750,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
           <div class="workspace-card-body">
             <div class="card-type-row">
-              <span class="card-type-label">${space.typeLabel}</span>
+              <span class="card-type-label">${typeLabel}</span>
               <div class="card-rating-wrap">
                 <svg viewBox="0 0 24 24">
                   <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
@@ -795,7 +882,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function buildComparisonTable() {
-    const spaces = Array.from(state.comparedSpaces).map(id => 
+    const spaces = Array.from(state.comparedSpaces).map(id =>
       SpaceWorqData.workspaces.find(s => s.id === id)
     ).filter(Boolean);
 
@@ -808,7 +895,7 @@ document.addEventListener('DOMContentLoaded', () => {
         ${spaces.map(s => `
           <th>
             <div style="font-weight: 700; font-size: 1rem; color: var(--text-heading);">${s.name}</div>
-            <div style="font-size: 0.8rem; color: var(--primary); font-weight: 600;">${s.typeLabel}</div>
+            <div style="font-size: 0.8rem; color: var(--primary); font-weight: 600;">${s.typeLabel || s.categoryLabel || 'Workspace'}</div>
           </th>
         `).join('')}
       </tr>
@@ -862,7 +949,7 @@ document.addEventListener('DOMContentLoaded', () => {
     `).join('');
   }
 
-  window.triggerBookFromModal = function(spaceId) {
+  window.triggerBookFromModal = function (spaceId) {
     closeModal(comparisonModal);
     openBookingModal(spaceId);
   };
@@ -964,7 +1051,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function calculateBookingTotal() {
     if (!state.currentBookingSpace) return;
     const space = state.currentBookingSpace;
-    
+
     // Base unit price
     let baseRate = space.priceDay || 499;
     if (state.bookingSlot === 'morning' || state.bookingSlot === 'afternoon') {
@@ -988,7 +1075,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (subtotalDisplay) subtotalDisplay.textContent = formatCurrency(subtotal);
     if (gstDisplay) gstDisplay.textContent = formatCurrency(gst);
-    
+
     if (discountRow && discountDisplay) {
       if (discount > 0) {
         discountRow.style.display = 'flex';

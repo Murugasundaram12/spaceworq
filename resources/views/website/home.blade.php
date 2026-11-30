@@ -85,7 +85,7 @@
                   <li class="city-dropdown-item" data-city="mumbai" data-name="Mumbai">
                     <span>Mumbai</span>
                   </li>
-                  <li class="city-dropdown-item" data-city="delhi" data-name="Delhi NCR">
+                  <li class="city-dropdown-item" data-city="delhi-ncr" data-name="Delhi NCR">
                     <span>Delhi NCR</span>
                   </li>
                   <li class="city-dropdown-item" data-city="hyderabad" data-name="Hyderabad">
@@ -744,9 +744,11 @@
       })->values();
 
       $__serverWorkspaces = $workspaces->map(function ($w) {
-        $cfg = $w->listingConfigs->first();
-        $priceDay = $cfg?->price_per_day ?? $cfg?->price_per_month ?? 499;
-        $priceMonth = $cfg?->price_per_month ?? 6500;
+        $activeConfigs = $w->listingConfigs->where('is_active', true);
+        $cfg = $activeConfigs->firstWhere('subcategory_id', $w->subcategory_id) ?? $activeConfigs->first() ?? $w->listingConfigs->first();
+        $priceDay = $cfg?->price_per_day !== null ? (float) $cfg->price_per_day : null;
+        $priceMonth = $cfg?->price_per_month !== null ? (float) $cfg->price_per_month : null;
+        $priceMeetingHour = $cfg?->price_per_hour !== null ? (float) $cfg->price_per_hour : null;
         $catCode = $w->category?->code ?? 'LONG_TERM_LEASING';
         $catMap = [
           'LONG_TERM_LEASING' => ['key' => 'longterm', 'label' => 'Long-term'],
@@ -755,24 +757,42 @@
           'VIRTUAL_OFFICE' => ['key' => 'virtual', 'label' => 'Virtual Office'],
         ];
         $mapped = $catMap[$catCode] ?? ['key' => 'longterm', 'label' => ($w->category?->name ?? 'Workspace')];
-        $primaryImg = $w->images->firstWhere('is_primary', true) ?? $w->images->first();
-        $imgSrc = $primaryImg?->url ?? $primaryImg?->image_path ?? 'assets/images/space1.png';
+        $sortedImages = $w->images->sortBy('sort_order')->values();
+        $primaryImg = $sortedImages->firstWhere('is_primary', true) ?? $sortedImages->first();
+        $imageUrls = $sortedImages->map(fn ($img) => route('api.v1.workspaces.published.image', ['workspace' => $w->id, 'image' => $img->id], false))->values()->all();
+        $primaryUrl = $primaryImg
+          ? route('api.v1.workspaces.published.image', ['workspace' => $w->id, 'image' => $primaryImg->id], false)
+          : asset('assets/images/space1.png');
+        if ($imageUrls === []) {
+          $imageUrls = [$primaryUrl];
+        }
+        $availSeats = (int) ($w->available_seats ?? 0);
+        $totalSeats = (int) ($w->total_seats ?? 0);
+        $availability = $availSeats > 5 ? 'available' : ($availSeats > 0 ? 'filling' : 'unavailable');
         return [
           'id' => 'ws-' . $w->id,
           'db_id' => $w->id,
+          'slug' => $w->slug,
           'name' => $w->name,
-          'category' => $mapped['key'],
+          'category' => $catCode,
+          'categoryKey' => $mapped['key'],
           'categoryLabel' => $mapped['label'],
+          'typeLabel' => $w->subcategory?->name ?? $mapped['label'],
           'city' => $w->city?->name ?? 'Bengaluru',
+          'citySlug' => $w->city?->slug ?? 'bengaluru',
           'locality' => $w->locality?->name ?? ($w->landmark ?: 'Commercial Hub'),
           'nearBy' => $w->landmark ?: ($w->city?->name ?? 'Central'),
-          'image' => str_starts_with($imgSrc, 'http') ? $imgSrc : asset(ltrim($imgSrc, '/')),
-          'rating' => (float) ($w->rating_avg ?: 4.7),
-          'reviews' => (int) ($w->reviews_count ?: 0),
-          'priceDay' => (float) $priceDay,
-          'priceMonth' => (float) $priceMonth,
+          'image' => $primaryUrl,
+          'images' => $imageUrls,
+          'rating' => $w->rating_avg !== null ? (float) $w->rating_avg : 0.0,
+          'reviews' => (int) ($w->reviews_count ?? 0),
+          'availability' => $availability,
+          'priceDay' => $priceDay,
+          'priceMonth' => $priceMonth,
+          'priceMeetingHour' => $priceMeetingHour,
           'amenities' => $w->amenities->pluck('name')->values()->all(),
-          'seats' => (int) ($w->available_seats ?: $w->total_seats ?: 25),
+          'seats' => $availSeats ?: $totalSeats,
+          'capacity' => $totalSeats > 0 ? ($totalSeats . ' Seats') : 'On Request',
           'floors' => (int) ($w->total_floors ?: 1),
           'instantBookable' => (bool) $w->is_instant_bookable,
         ];

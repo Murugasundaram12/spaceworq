@@ -87,8 +87,9 @@ class Workspace extends Model
             ->where('is_published', true)
             ->where('status', self::STATUS_ACTIVE)
             ->where('approval_status', self::APPROVAL_APPROVED)
-            ->whereHas('provider', function (Builder $providerQuery) {
-                $providerQuery->where('status', Provider::STATUS_ACTIVE);
+            ->whereHas('provider', function (Builder $providerQuery): void {
+                $providerQuery->where('status', Provider::STATUS_ACTIVE)
+                    ->where('kyc_status', Provider::KYC_VERIFIED);
             });
     }
 

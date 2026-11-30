@@ -11,14 +11,7 @@ class WorkspaceVisibilityService
 {
     public function publishedQuery(): Builder
     {
-        return Workspace::query()
-            ->where('is_published', true)
-            ->where('status', Workspace::STATUS_ACTIVE)
-            ->where('approval_status', Workspace::APPROVAL_APPROVED)
-            ->whereHas('provider', function (Builder $query): void {
-                $query->where('status', Provider::STATUS_ACTIVE)
-                    ->where('kyc_status', Provider::KYC_VERIFIED);
-            });
+        return Workspace::query()->published();
     }
 
     public function isPubliclyVisible(Workspace $workspace): bool

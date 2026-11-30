@@ -221,6 +221,8 @@
       <input type="hidden" id="wsEditCode" value="" />
 
       <div class="wm-drawer-body">
+        <div id="wsRejectionNotice" class="alert alert-danger py-2 px-3 small mb-3" style="display:none;" role="alert"></div>
+
         <!-- Workspace Name -->
         <div class="wm-field">
           <input
@@ -607,6 +609,7 @@
       <!-- Sticky Footer Buttons -->
       <div class="wm-drawer-footer">
         <button type="button" class="btn-wm-drawer-cancel" data-bs-dismiss="offcanvas">Cancel</button>
+        <button type="button" id="wsSubmitReviewBtn" class="btn-wm-drawer-review" style="display: none;">Submit for Review</button>
         <button type="submit" id="wsSubmitBtn" class="btn-wm-drawer-submit">Create</button>
       </div>
     </form>
@@ -681,12 +684,19 @@
           'description_html' => $w->description_html ?? '',
           'status' => $w->status,
           'approval_status' => $w->approval_status,
+          'latest_rejection_notes' => $w->approvalHistories->where('to_status', \App\Models\Workspace::STATUS_REJECTED)->first()?->notes ?? '',
           'createdBy' => $w->creator?->name ?? 'Partner Owner',
           'createdAt' => optional($w->created_at)->format('n/j/Y,
 g:i:s A') ?? '',
           'updatedAt' => optional($w->updated_at)->format('n/j/Y,
 g:i:s A') ?? '',
           'floorsList' => $w->floors->map(fn ($f) => ['id' => $f->id, 'floor_number' => $f->floor_number, 'label' => $f->label, 'total_seats' => $f->total_seats])->values(),
+          'images' => $w->images->sortBy('sort_order')->map(fn ($img) => [
+            'id' => $img->id,
+            'name' => $img->original_filename ?: 'Image',
+            'is_primary' => (bool) $img->is_primary,
+            'url' => route('provider.workspaces.images.show', ['workspace' => $w->id, 'image' => $img->id], false),
+          ])->values(),
           'amenity_ids' => $w->amenities->pluck('id')->values(),
         ];
       })->values();
@@ -711,6 +721,7 @@ g:i:s A') ?? '',
           'submitReviewTemplate' => route('provider.workspaces.submit-review', ['workspace' => '__ID__']),
           'floorsTemplate' => route('provider.workspaces.floors.upsert', ['workspace' => '__ID__']),
           'imagesTemplate' => route('provider.workspaces.images.store', ['workspace' => '__ID__']),
+          'imagesDeleteTemplate' => route('provider.workspaces.images.destroy', ['workspace' => '__ID__', 'image' => '__IMG__']),
         ],
       ];
     @endphp
