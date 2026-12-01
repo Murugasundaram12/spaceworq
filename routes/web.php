@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Controllers\Api\V1\Customer\BookingController as CustomerBookingController;
+use App\Http\Controllers\Api\V1\Customer\PaymentController as CustomerPaymentController;
+use App\Http\Controllers\Api\V1\Customer\ReserveRequestController as CustomerReserveRequestController;
 use App\Http\Controllers\Web\Admin\AdminAuthController;
 use App\Http\Controllers\Web\Admin\AdminPortalController;
 use App\Http\Controllers\Web\Customer\CustomerAuthController;
@@ -18,6 +21,23 @@ Route::get('/developers', [WebsiteController::class, 'developers'])->name('websi
 Route::middleware('throttle:inquiries')->group(function (): void {
     Route::post('/consultations', [WebsiteController::class, 'storeConsultation'])->name('website.consultations.store');
     Route::post('/partner-inquiries', [WebsiteController::class, 'storePartnerInquiry'])->name('website.partner-inquiries.store');
+});
+
+Route::post('/workspaces/published/{workspace}/quote', [CustomerBookingController::class, 'quote'])->name('website.workspaces.quote');
+
+Route::middleware(['auth', 'user.type:customer'])->group(function (): void {
+    Route::post('/workspaces/published/{workspace}/instant-book', [CustomerBookingController::class, 'store'])
+        ->middleware('throttle:booking')
+        ->name('customer.workspaces.instant-book');
+    Route::post('/workspaces/published/{workspace}/reserve-request', [CustomerReserveRequestController::class, 'store'])
+        ->middleware('throttle:inquiries')
+        ->name('customer.workspaces.reserve-request');
+    Route::post('/bookings/{booking}/payments/initiate', [CustomerPaymentController::class, 'initiate'])
+        ->middleware('throttle:booking')
+        ->name('customer.bookings.payments.initiate');
+    Route::post('/bookings/{booking}/payments/verify', [CustomerPaymentController::class, 'verify'])
+        ->middleware('throttle:booking')
+        ->name('customer.bookings.payments.verify');
 });
 
 // Customer Web Session Authentication & Onboarding Profile

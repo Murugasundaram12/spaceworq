@@ -289,6 +289,18 @@ class CustomerAuthController extends Controller
             'user' => $user,
             'profile' => $user->customerProfile,
             'cities' => City::query()->where('is_active', true)->orderBy('sort_order')->get(),
+            'bookings' => \App\Models\Booking::query()
+                ->where('customer_user_id', $user->id)
+                ->with('workspace:id,name')
+                ->latest('id')
+                ->limit(20)
+                ->get(),
+            'reserveRequests' => \App\Models\ReserveRequest::query()
+                ->where('customer_user_id', $user->id)
+                ->with('workspace:id,name')
+                ->latest('id')
+                ->limit(20)
+                ->get(),
         ]);
     }
 

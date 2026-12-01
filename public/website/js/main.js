@@ -957,6 +957,153 @@ document.addEventListener('DOMContentLoaded', () => {
   /* ==========================================================================
      Instant Booking Modal & Calculator
      ========================================================================== */
+  function newIdempotencyKey() {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+      return window.crypto.randomUUID();
+    }
+    return 'bk-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+  }
+
+  function getCsrfToken() {
+    return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+  }
+
+  function setQuoteLoadingState() {
+    state.quoteValid = false;
+    state.currentQuote = null;
+    if (subtotalDisplay) subtotalDisplay.textContent = 'Fetching quote...';
+    if (gstDisplay) gstDisplay.textContent = '...';
+    if (discountRow) discountRow.style.display = 'none';
+    if (totalDisplay) totalDisplay.textContent = '...';
+    const quoteStatusEl = document.getElementById('bookingQuoteStatus');
+    if (quoteStatusEl) {
+      quoteStatusEl.style.display = 'none';
+      quoteStatusEl.textContent = '';
+    }
+    const submitBtn = bookingForm?.querySelector('.modal-submit-btn');
+    if (submitBtn) submitBtn.disabled = true;
+  }
+
+  function setQuoteErrorState(message) {
+    state.quoteValid = false;
+    state.currentQuote = null;
+    if (subtotalDisplay) subtotalDisplay.textContent = 'Unavailable';
+    if (gstDisplay) gstDisplay.textContent = '—';
+    if (discountRow) discountRow.style.display = 'none';
+    if (totalDisplay) totalDisplay.textContent = 'Unavailable';
+    const quoteStatusEl = document.getElementById('bookingQuoteStatus');
+    if (quoteStatusEl) {
+      quoteStatusEl.style.display = 'block';
+      quoteStatusEl.textContent = message || 'Unable to fetch quote. Booking submission is disabled.';
+    }
+    const submitBtn = bookingForm?.querySelector('.modal-submit-btn');
+    if (submitBtn) submitBtn.disabled = true;
+  }
+
+  function applyReserveRequestSummary(space) {
+    state.quoteValid = true;
+    state.currentQuote = null;
+    const rateText = space.priceMonth
+      ? `${formatCurrency(Number(space.priceMonth))} / month`
+      : (space.priceDay ? `${formatCurrency(Number(space.priceDay))} / day` : 'On Request');
+    if (subtotalDisplay) subtotalDisplay.textContent = rateText;
+    if (gstDisplay) gstDisplay.textContent = 'As applicable';
+    if (discountRow) discountRow.style.display = 'none';
+    if (totalDisplay) totalDisplay.textContent = 'On Request';
+    const quoteStatusEl = document.getElementById('bookingQuoteStatus');
+    if (quoteStatusEl) {
+      quoteStatusEl.style.display = 'none';
+      quoteStatusEl.textContent = '';
+    }
+    const submitBtn = bookingForm?.querySelector('.modal-submit-btn');
+    if (submitBtn) submitBtn.disabled = false;
+  }
+
+  function applyServerQuote(quote) {
+    if (!quote) return;
+    state.quoteValid = true;
+    state.currentQuote = quote;
+    if (subtotalDisplay) subtotalDisplay.textContent = formatCurrency(Number(quote.subtotal_amount || 0));
+    if (gstDisplay) gstDisplay.textContent = formatCurrency(Number(quote.tax_amount || 0));
+
+    const discount = Number(quote.discount_amount || 0);
+    if (discountRow && discountDisplay) {
+      if (discount > 0) {
+        discountRow.style.display = 'flex';
+        discountDisplay.textContent = `-${formatCurrency(discount)}`;
+      } else {
+        discountRow.style.display = 'none';
+      }
+    }
+    if (totalDisplay) totalDisplay.textContent = formatCurrency(Number(quote.total_amount || 0));
+    const quoteStatusEl = document.getElementById('bookingQuoteStatus');
+    if (quoteStatusEl) {
+      quoteStatusEl.style.display = 'none';
+      quoteStatusEl.textContent = '';
+    }
+    const submitBtn = bookingForm?.querySelector('.modal-submit-btn');
+    if (submitBtn) submitBtn.disabled = false;
+  }
+
+  async function refreshServerQuote(showCouponFeedback = false) {
+    const space = state.currentBookingSpace;
+    if (!space || !space.db_id) {
+      setQuoteErrorState('Workspace pricing unavailable.');
+      return;
+    }
+
+    if (!space.instantBookable) {
+      applyReserveRequestSummary(space);
+      return;
+    }
+
+    setQuoteLoadingState();
+    const code = couponInput ? couponInput.value.trim().toUpperCase() : '';
+    try {
+      const resp = await fetch(`/workspaces/published/${space.db_id}/quote`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'X-CSRF-TOKEN': getCsrfToken()
+        },
+        body: JSON.stringify({
+          booking_date: bookingDateInput?.value || undefined,
+          seat_count: state.bookingSeats,
+          slot: state.bookingSlot || 'fullday',
+          coupon_code: code || null
+        })
+      });
+      const json = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        state.appliedCoupon = null;
+        const msg = json.errors?.coupon_code?.[0] || json.errors?.slot?.[0] || json.errors?.workspace_id?.[0] || json.message || 'Unable to fetch quote.';
+        if (showCouponFeedback) {
+          showToast(msg, 'warning');
+        }
+        if (code && json.errors?.coupon_code && couponInput) {
+          couponInput.value = '';
+          await refreshServerQuote(false);
+          return;
+        }
+        setQuoteErrorState(msg);
+        return;
+      }
+
+      if (json.data) {
+        state.appliedCoupon = json.data.coupon_code || null;
+        applyServerQuote(json.data);
+        if (showCouponFeedback && code) {
+          showToast(`Promo code ${code} applied!`);
+        }
+      } else {
+        setQuoteErrorState('Invalid quote response from server.');
+      }
+    } catch (_) {
+      setQuoteErrorState('Network error while fetching quote. Please try again.');
+    }
+  }
+
   function openBookingModal(spaceId) {
     const space = SpaceWorqData.workspaces.find(s => s.id === spaceId);
     if (!space) return;
@@ -966,12 +1113,32 @@ document.addEventListener('DOMContentLoaded', () => {
     state.bookingSlot = 'fullday';
     state.discountAmount = 0;
     state.appliedCoupon = null;
+    state.quoteValid = false;
+    state.currentQuote = null;
+    state.bookingIdempotencyKey = newIdempotencyKey();
+    state.isSubmittingBooking = false;
 
     if (seatCountDisplay) seatCountDisplay.textContent = '1';
     if (bookingSpaceName) bookingSpaceName.textContent = space.name;
     if (bookingSpaceLocation) bookingSpaceLocation.textContent = `${space.locality}, ${space.city}`;
     if (couponInput) couponInput.value = '';
     if (discountRow) discountRow.style.display = 'none';
+
+    const submitBtn = bookingForm?.querySelector('.modal-submit-btn');
+    if (submitBtn) {
+      submitBtn.disabled = space.instantBookable;
+      submitBtn.textContent = space.instantBookable ? 'Confirm & Instant Book' : 'Submit Reserve Request';
+    }
+
+    const serverCustomer = window.__SPACEWORQ_SERVER_DATA__?.customer;
+    if (serverCustomer) {
+      const nameEl = document.getElementById('bookerName');
+      const emailEl = document.getElementById('bookerEmail');
+      const phoneEl = document.getElementById('bookerPhone');
+      if (nameEl && !nameEl.value) nameEl.value = serverCustomer.name || '';
+      if (emailEl && !emailEl.value) emailEl.value = serverCustomer.email || '';
+      if (phoneEl && !phoneEl.value) phoneEl.value = serverCustomer.mobile || '';
+    }
 
     // Set default date to today
     if (bookingDateInput) {
@@ -985,8 +1152,14 @@ document.addEventListener('DOMContentLoaded', () => {
       opt.classList.toggle('selected', opt.dataset.slot === 'fullday');
     });
 
-    calculateBookingTotal();
     openModal(bookingModal);
+    refreshServerQuote(false);
+  }
+
+  if (bookingDateInput) {
+    bookingDateInput.addEventListener('change', () => {
+      refreshServerQuote(false);
+    });
   }
 
   // Seat Counter
@@ -995,7 +1168,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (state.bookingSeats > 1) {
         state.bookingSeats--;
         seatCountDisplay.textContent = state.bookingSeats;
-        calculateBookingTotal();
+        refreshServerQuote(false);
       }
     });
   }
@@ -1005,7 +1178,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (state.bookingSeats < 25) {
         state.bookingSeats++;
         seatCountDisplay.textContent = state.bookingSeats;
-        calculateBookingTotal();
+        refreshServerQuote(false);
       } else {
         showToast('For bookings above 25 seats, please request Enterprise consultation.', 'warning');
       }
@@ -1018,92 +1191,202 @@ document.addEventListener('DOMContentLoaded', () => {
       slotOptions.forEach(o => o.classList.remove('selected'));
       opt.classList.add('selected');
       state.bookingSlot = opt.dataset.slot;
-      calculateBookingTotal();
+      refreshServerQuote(false);
     });
   });
 
-  // Coupon Logic
+  // Server-validated Coupon Logic
   if (applyCouponBtn && couponInput) {
     applyCouponBtn.addEventListener('click', () => {
       const code = couponInput.value.trim().toUpperCase();
-      if (!code) return;
-
-      if (code === 'WKND20') {
-        state.appliedCoupon = 'WKND20';
-        state.discountPercent = 0.20;
-        showToast('Promo code WKND20 applied! (20% OFF)');
-      } else if (code === 'NEW100') {
-        state.appliedCoupon = 'NEW100';
-        state.discountFlat = 100;
-        showToast('Promo code NEW100 applied! (₹100 OFF)');
-      } else if (code === 'WORQ500') {
-        state.appliedCoupon = 'WORQ500';
-        state.discountFlat = 500;
-        showToast('Promo code WORQ500 applied! (₹500 OFF)');
-      } else {
-        showToast('Invalid coupon code. Try: WKND20, NEW100, or WORQ500', 'warning');
+      if (!code) {
         state.appliedCoupon = null;
+        refreshServerQuote(false);
+        return;
       }
-      calculateBookingTotal();
+      refreshServerQuote(true);
     });
   }
 
-  function calculateBookingTotal() {
-    if (!state.currentBookingSpace) return;
-    const space = state.currentBookingSpace;
-
-    // Base unit price
-    let baseRate = space.priceDay || 499;
-    if (state.bookingSlot === 'morning' || state.bookingSlot === 'afternoon') {
-      baseRate = Math.round(baseRate * 0.65);
-    }
-
-    const subtotal = baseRate * state.bookingSeats;
-    let discount = 0;
-
-    if (state.appliedCoupon === 'WKND20') {
-      discount = Math.round(subtotal * 0.20);
-    } else if (state.appliedCoupon === 'NEW100') {
-      discount = Math.min(subtotal, 100);
-    } else if (state.appliedCoupon === 'WORQ500') {
-      discount = Math.min(subtotal, 500);
-    }
-
-    const taxableAmount = Math.max(0, subtotal - discount);
-    const gst = Math.round(taxableAmount * 0.18);
-    const total = taxableAmount + gst;
-
-    if (subtotalDisplay) subtotalDisplay.textContent = formatCurrency(subtotal);
-    if (gstDisplay) gstDisplay.textContent = formatCurrency(gst);
-
-    if (discountRow && discountDisplay) {
-      if (discount > 0) {
-        discountRow.style.display = 'flex';
-        discountDisplay.textContent = `-${formatCurrency(discount)}`;
-      } else {
-        discountRow.style.display = 'none';
-      }
-    }
-
-    if (totalDisplay) totalDisplay.textContent = formatCurrency(total);
-  }
-
-  // Booking Form Submission (Visual preview only; booking transactions disabled in Phase 4)
+  // Booking Form Submission wired to Laravel Instant Booking / Reserve Request & Payment APIs
   if (bookingForm) {
-    bookingForm.addEventListener('submit', (e) => {
+    bookingForm.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (state.isSubmittingBooking) return;
+
+      const space = state.currentBookingSpace;
+      if (!space || !space.db_id) {
+        showToast('Unable to identify workspace. Please refresh and try again.', 'warning');
+        return;
+      }
+
+      if (space.instantBookable && !state.quoteValid) {
+        showToast('Please wait for a valid server quote before submitting.', 'warning');
+        return;
+      }
+
+      const bookingDate = bookingDateInput?.value || '';
+      const today = new Date().toISOString().split('T')[0];
       const name = document.getElementById('bookerName')?.value.trim();
       const email = document.getElementById('bookerEmail')?.value.trim();
       const phone = document.getElementById('bookerPhone')?.value.trim();
+
+      if (!bookingDate || bookingDate < today) {
+        showToast('Please select a valid booking date (today or later).', 'warning');
+        return;
+      }
 
       if (!name || !email || !phone) {
         showToast('Please fill in all contact details.', 'warning');
         return;
       }
 
-      closeModal(bookingModal);
-      showToast('Space inquiry preview checked. Direct online booking checkout is currently disabled.');
-      bookingForm.reset();
+      const serverData = window.__SPACEWORQ_SERVER_DATA__ || {};
+      if (!serverData.isCustomerAuthenticated) {
+        showToast('Please sign in as a customer to complete your booking.', 'warning');
+        if (serverData.loginUrl) {
+          setTimeout(() => { window.location.href = serverData.loginUrl; }, 900);
+        }
+        return;
+      }
+
+      const submitBtn = bookingForm.querySelector('.modal-submit-btn');
+      state.isSubmittingBooking = true;
+      if (submitBtn) submitBtn.disabled = true;
+
+      try {
+        if (space.instantBookable) {
+          const bookResp = await fetch(`/workspaces/published/${space.db_id}/instant-book`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+              'X-CSRF-TOKEN': getCsrfToken(),
+              'Idempotency-Key': state.bookingIdempotencyKey
+            },
+            body: JSON.stringify({
+              booking_date: bookingDate,
+              seat_count: state.bookingSeats,
+              slot: state.bookingSlot || 'fullday',
+              coupon_code: state.appliedCoupon || null,
+              idempotency_key: state.bookingIdempotencyKey,
+              contact_name: name,
+              contact_email: email,
+              contact_phone: phone
+            })
+          });
+
+          const bookJson = await bookResp.json().catch(() => ({}));
+          if (bookResp.status === 401) {
+            showToast('Please sign in as a customer to complete your booking.', 'warning');
+            if (serverData.loginUrl) {
+              setTimeout(() => { window.location.href = serverData.loginUrl; }, 900);
+            }
+            return;
+          }
+
+          if (!bookResp.ok) {
+            const firstErr = bookJson.errors ? Object.values(bookJson.errors)[0]?.[0] : null;
+            showToast(firstErr || bookJson.message || 'Unable to create booking.', 'warning');
+            return;
+          }
+
+          const booking = bookJson.data || {};
+          const bookingId = booking.id;
+          const bookingRef = booking.booking_reference || `#${bookingId}`;
+
+          // Initiate payment safely (never mark paid client-side)
+          const payResp = await fetch(`/bookings/${bookingId}/payments/initiate`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+              'X-CSRF-TOKEN': getCsrfToken(),
+              'Idempotency-Key': `${state.bookingIdempotencyKey}-pay`
+            },
+            body: JSON.stringify({ idempotency_key: `${state.bookingIdempotencyKey}-pay` })
+          });
+          const payJson = await payResp.json().catch(() => ({}));
+
+          closeModal(bookingModal);
+          bookingForm.reset();
+          state.bookingIdempotencyKey = newIdempotencyKey();
+
+          if (!payResp.ok) {
+            showToast(
+              `Booking ${bookingRef} created (Pending Payment). ${payJson.message || 'Online payment is currently unavailable.'}`,
+              'warning'
+            );
+            return;
+          }
+
+          const gatewayKey = payJson.meta?.gateway_key_id;
+          const orderId = payJson.data?.gateway_order_id;
+          if (gatewayKey && orderId && typeof window.Razorpay === 'function') {
+            const rzp = new window.Razorpay({
+              key: gatewayKey,
+              order_id: orderId,
+              name: 'SpaceWorq',
+              description: `Booking ${bookingRef}`,
+              prefill: { name, email, contact: phone },
+              handler: async (rzpRes) => {
+                const verifyResp = await fetch(`/bookings/${bookingId}/payments/verify`, {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': getCsrfToken()
+                  },
+                  body: JSON.stringify({
+                    razorpay_order_id: rzpRes.razorpay_order_id,
+                    razorpay_payment_id: rzpRes.razorpay_payment_id,
+                    razorpay_signature: rzpRes.razorpay_signature
+                  })
+                });
+                if (verifyResp.ok) {
+                  showToast(`Booking ${bookingRef} confirmed and paid!`);
+                } else {
+                  showToast(`Payment verification pending for ${bookingRef}.`, 'warning');
+                }
+              }
+            });
+            rzp.open();
+            return;
+          }
+
+          showToast(`Booking ${bookingRef} created! Complete payment from your profile once checkout is ready.`);
+        } else {
+          const rrResp = await fetch(`/workspaces/published/${space.db_id}/reserve-request`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+              'X-CSRF-TOKEN': getCsrfToken()
+            },
+            body: JSON.stringify({
+              requested_seats: state.bookingSeats,
+              move_in_date: bookingDate,
+              request_summary: `Homepage reservation inquiry by ${name} (${email}, ${phone})`
+            })
+          });
+          const rrJson = await rrResp.json().catch(() => ({}));
+          if (!rrResp.ok) {
+            const firstErr = rrJson.errors ? Object.values(rrJson.errors)[0]?.[0] : null;
+            showToast(firstErr || rrJson.message || 'Unable to submit reserve request.', 'warning');
+            return;
+          }
+
+          const reqCode = rrJson.data?.request_code || 'submitted';
+          closeModal(bookingModal);
+          bookingForm.reset();
+          showToast(`Reserve request ${reqCode} submitted! Our team will reach out shortly.`);
+        }
+      } catch (_) {
+        showToast('Network error while submitting booking. Please try again.', 'warning');
+      } finally {
+        state.isSubmittingBooking = false;
+        if (submitBtn) submitBtn.disabled = false;
+      }
     });
   }
 

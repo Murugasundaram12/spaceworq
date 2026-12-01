@@ -169,6 +169,78 @@
           </form>
         </section>
       </div>
+
+      <div class="customer-profile-grid" style="margin-top:24px;">
+        <section class="customer-panel-card">
+          <h2 class="customer-panel-title">My Instant Bookings</h2>
+          <p class="customer-panel-sub">Your recent workspace bookings and payment statuses.</p>
+          @if (($bookings ?? collect())->isEmpty())
+            <p style="font-size:0.9rem; color:#6B858A;">No instant bookings yet.</p>
+          @else
+            <div style="overflow-x:auto;">
+              <table style="width:100%; border-collapse:collapse; font-size:0.88rem;">
+                <thead>
+                  <tr style="border-bottom:1px solid #E2ECEE; text-align:left; color:#6B858A;">
+                    <th style="padding:8px 6px;">Ref</th>
+                    <th style="padding:8px 6px;">Workspace</th>
+                    <th style="padding:8px 6px;">Date</th>
+                    <th style="padding:8px 6px;">Seats</th>
+                    <th style="padding:8px 6px;">Total</th>
+                    <th style="padding:8px 6px;">Status</th>
+                    <th style="padding:8px 6px;">Payment</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @foreach ($bookings as $bk)
+                    <tr style="border-bottom:1px solid #F1F6F7;">
+                      <td style="padding:8px 6px; font-weight:600;">{{ $bk->booking_reference }}</td>
+                      <td style="padding:8px 6px;">{{ $bk->workspace?->name ?? 'Workspace' }}</td>
+                      <td style="padding:8px 6px;">{{ $bk->booking_date?->toDateString() }}</td>
+                      <td style="padding:8px 6px;">{{ $bk->seat_count }}</td>
+                      <td style="padding:8px 6px;">₹{{ number_format((float) $bk->total_amount, 2) }}</td>
+                      <td style="padding:8px 6px;">{{ $bk->status }}</td>
+                      <td style="padding:8px 6px;">{{ $bk->payment_status }}</td>
+                    </tr>
+                  @endforeach
+                </tbody>
+              </table>
+            </div>
+          @endif
+        </section>
+
+        <section class="customer-panel-card">
+          <h2 class="customer-panel-title">My Reserve Requests</h2>
+          <p class="customer-panel-sub">Your submitted long-term or custom reservation requests.</p>
+          @if (($reserveRequests ?? collect())->isEmpty())
+            <p style="font-size:0.9rem; color:#6B858A;">No reserve requests submitted yet.</p>
+          @else
+            <div style="overflow-x:auto;">
+              <table style="width:100%; border-collapse:collapse; font-size:0.88rem;">
+                <thead>
+                  <tr style="border-bottom:1px solid #E2ECEE; text-align:left; color:#6B858A;">
+                    <th style="padding:8px 6px;">Code</th>
+                    <th style="padding:8px 6px;">Workspace</th>
+                    <th style="padding:8px 6px;">Move-in</th>
+                    <th style="padding:8px 6px;">Seats</th>
+                    <th style="padding:8px 6px;">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @foreach ($reserveRequests as $rr)
+                    <tr style="border-bottom:1px solid #F1F6F7;">
+                      <td style="padding:8px 6px; font-weight:600;">{{ $rr->request_code }}</td>
+                      <td style="padding:8px 6px;">{{ $rr->workspace?->name ?? 'Workspace' }}</td>
+                      <td style="padding:8px 6px;">{{ $rr->move_in_date?->toDateString() ?? '—' }}</td>
+                      <td style="padding:8px 6px;">{{ $rr->requested_seats ?? '—' }}</td>
+                      <td style="padding:8px 6px;">{{ $rr->status }}</td>
+                    </tr>
+                  @endforeach
+                </tbody>
+              </table>
+            </div>
+          @endif
+        </section>
+      </div>
     </div>
   </main>
 @endsection

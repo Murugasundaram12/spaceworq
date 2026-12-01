@@ -619,8 +619,26 @@
           </div>
 
           <!-- Promo Code -->
+          @php
+            $__activeCouponCodes = \Illuminate\Support\Facades\Schema::hasTable('coupons')
+              ? \App\Models\Coupon::query()
+                ->where('is_active', true)
+                ->where(function ($q): void {
+                  $q->whereNull('starts_at')->orWhere('starts_at', '<=', now());
+                })
+                ->where(function ($q): void {
+                  $q->whereNull('expires_at')->orWhere('expires_at', '>=', now());
+                })
+                ->orderBy('id')
+                ->limit(3)
+                ->pluck('code')
+                ->all()
+              : [];
+          @endphp
           <div class="form-group">
-            <label class="form-label">Promo Code (Try: WKND20, NEW100, WORQ500)</label>
+            <label class="form-label" for="couponInput">
+              Promo Code{{ $__activeCouponCodes !== [] ? ' (Try: ' . implode(', ', $__activeCouponCodes) . ')' : ' (Optional)' }}
+            </label>
             <div class="coupon-row">
               <input type="text" class="form-control" id="couponInput" placeholder="Enter coupon code" />
               <button type="button" class="btn-apply-coupon" id="applyCouponBtn">Apply</button>
@@ -631,21 +649,22 @@
           <div class="booking-summary-box">
             <div class="summary-row">
               <span>Subtotal</span>
-              <span id="summarySubtotal">₹499</span>
+              <span id="summarySubtotal">—</span>
             </div>
             <div class="summary-row" id="discountRow" style="display: none; color: #10B981;">
               <span>WorqPromo Discount</span>
-              <span id="summaryDiscount">-₹100</span>
+              <span id="summaryDiscount">-₹0</span>
             </div>
             <div class="summary-row">
-              <span>GST (18%)</span>
-              <span id="summaryGst">₹90</span>
+              <span>GST</span>
+              <span id="summaryGst">—</span>
             </div>
             <div class="summary-row total">
               <span>Total Payable</span>
-              <span id="summaryTotal">₹589</span>
+              <span id="summaryTotal">—</span>
             </div>
           </div>
+          <p id="bookingQuoteStatus" style="display: none; font-size: 0.82rem; color: #DC2626; margin: 6px 0 10px;"></p>
 
           <button type="submit" class="modal-submit-btn">Confirm & Instant Book</button>
         </form>
@@ -797,10 +816,19 @@
           'instantBookable' => (bool) $w->is_instant_bookable,
         ];
       })->values();
+      $__isCustomerAuthenticated = auth()->check() && auth()->user()?->user_type === \App\Models\User::TYPE_CUSTOMER;
+      $__authCustomer = $__isCustomerAuthenticated ? [
+        'name' => auth()->user()->name,
+        'email' => auth()->user()->email,
+        'mobile' => auth()->user()->mobile,
+      ] : null;
     @endphp
     window.__SPACEWORQ_SERVER_DATA__ = {
       cities: @json($__serverCities),
-      workspaces: @json($__serverWorkspaces)
+      workspaces: @json($__serverWorkspaces),
+      isCustomerAuthenticated: @json($__isCustomerAuthenticated),
+      customer: @json($__authCustomer),
+      loginUrl: @json(route('login'))
     };
   </script>
   <script src="{{ asset('website/js/data.js') }}"></script>

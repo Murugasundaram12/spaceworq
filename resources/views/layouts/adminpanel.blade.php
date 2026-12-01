@@ -45,6 +45,8 @@
     $avatarChar = strtoupper(substr((string) ($currentUser?->first_name ?: $displayEmail), 0, 1)) ?: 'A';
     $layoutActive = in_array($activeMenu, ['templates', 'template-mapping'], true);
     $reportsActive = in_array($activeMenu, ['reports-reserve', 'reports-instant'], true);
+    $showVendorStatusMenu = false; // Temporarily hidden; set true to restore Application Status menu
+    $showVendorProfileMenu = false; // Temporarily hidden; set true to restore Company Profile & KYC menu
   @endphp
 
   <div class="admin-shell">
@@ -300,25 +302,29 @@
             </ul>
           @endif
 
-          <a href="{{ route('provider.status') }}" class="sidebar-nav-link {{ $activeMenu === 'status' ? 'active' : '' }}" title="Application Status">
-            <span class="sidebar-nav-icon" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="10"></circle>
-                <polyline points="12 6 12 12 16 14"></polyline>
-              </svg>
-            </span>
-            <span class="sidebar-nav-text">Application Status</span>
-          </a>
+          @if ($showVendorStatusMenu)
+            <a href="{{ route('provider.status') }}" class="sidebar-nav-link {{ $activeMenu === 'status' ? 'active' : '' }}" title="Application Status">
+              <span class="sidebar-nav-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <polyline points="12 6 12 12 16 14"></polyline>
+                </svg>
+              </span>
+              <span class="sidebar-nav-text">Application Status</span>
+            </a>
+          @endif
 
-          <a href="{{ route('provider.profile.show') }}" class="sidebar-nav-link {{ $activeMenu === 'profile' ? 'active' : '' }}" title="Company Profile & KYC">
-            <span class="sidebar-nav-icon" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="8" r="4"></circle>
-                <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"></path>
-              </svg>
-            </span>
-            <span class="sidebar-nav-text">Company Profile &amp; KYC</span>
-          </a>
+          @if ($showVendorProfileMenu)
+            <a href="{{ route('provider.profile.show') }}" class="sidebar-nav-link {{ $activeMenu === 'profile' ? 'active' : '' }}" title="Company Profile & KYC">
+              <span class="sidebar-nav-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="8" r="4"></circle>
+                  <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"></path>
+                </svg>
+              </span>
+              <span class="sidebar-nav-text">Company Profile &amp; KYC</span>
+            </a>
+          @endif
         @endif
       </nav>
 
