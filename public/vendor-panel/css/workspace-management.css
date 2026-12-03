@@ -199,9 +199,38 @@
 
 .wm-table {
   width: 100%;
-  min-width: 1080px;
+  min-width: 760px;
   border-collapse: collapse;
   margin: 0;
+}
+
+.col-xl-8 .wm-table,
+.col-lg-7 .wm-table {
+  min-width: 0;
+  table-layout: fixed;
+}
+
+.col-xl-8 .wm-table th,
+.col-xl-8 .wm-table td,
+.col-lg-7 .wm-table th,
+.col-lg-7 .wm-table td {
+  padding: 12px 10px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.col-xl-8 .wm-table th.text-end,
+.col-lg-7 .wm-table th.text-end {
+  width: 82px;
+}
+
+.col-xl-8 .wm-table th.text-end,
+.col-xl-8 .wm-table td.text-end,
+.col-lg-7 .wm-table th.text-end,
+.col-lg-7 .wm-table td.text-end {
+  white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
 }
 
 .wm-table thead tr {

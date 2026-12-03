@@ -15,20 +15,25 @@
       <p class="wm-page-subtitle">All long-term and custom workspace reservation requests across vendors.</p>
     </div>
     <form method="GET" action="{{ route('admin.reserve-requests.index') }}" class="d-flex flex-wrap gap-2">
-      <input type="text" name="q" value="{{ request('q') }}" class="form-control form-control-sm" style="width:200px;" placeholder="Code, customer or workspace" />
-      <select name="provider_id" class="form-select form-select-sm" style="width:170px;">
-        <option value="">All Vendors</option>
+      <input type="text" name="q" value="{{ request('q') }}" class="form-control form-control-sm" style="width:185px;" placeholder="Code, customer or workspace" />
+      <select name="provider_id" class="form-select form-select-sm" style="width:160px;">
+        <option value="">All Providers</option>
         @foreach ($providers as $p)
           <option value="{{ $p->id }}" {{ (string) request('provider_id') === (string) $p->id ? 'selected' : '' }}>{{ $p->company_name }}</option>
         @endforeach
       </select>
-      <select name="status" class="form-select form-select-sm" style="width:145px;">
+      <select name="status" class="form-select form-select-sm" style="width:140px;">
         <option value="">All Statuses</option>
         @foreach (\App\Models\ReserveRequest::STATUSES as $st)
           <option value="{{ $st }}" {{ request('status') === $st ? 'selected' : '' }}>{{ $st }}</option>
         @endforeach
       </select>
+      <input type="date" name="from_date" value="{{ request('from_date') }}" class="form-control form-control-sm" style="width:135px;" title="From date" />
+      <input type="date" name="to_date" value="{{ request('to_date') }}" class="form-control form-control-sm" style="width:135px;" title="To date" />
       <button type="submit" class="btn btn-primary btn-sm px-3">Filter</button>
+      @if (request()->hasAny(['q', 'provider_id', 'status', 'from_date', 'to_date']))
+        <a href="{{ route('admin.reserve-requests.index') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+      @endif
     </form>
   </section>
 

@@ -373,6 +373,7 @@ input, select {
    ========================================================================== */
 .hero-section {
   position: relative;
+  z-index: 30;
   background-color: var(--hero-bg);
   background-image: 
     radial-gradient(circle at 15% 20%, rgba(0, 108, 118, 0.35) 0%, transparent 45%),
@@ -380,7 +381,8 @@ input, select {
     radial-gradient(circle at 50% 100%, rgba(15, 23, 42, 0.9) 0%, var(--hero-bg) 100%);
   color: var(--text-white);
   padding: 64px 0 80px 0;
-  overflow: hidden;
+  overflow-x: clip;
+  overflow-y: visible;
 }
 
 .hero-glow-circle {
@@ -562,13 +564,15 @@ input, select {
   top: calc(100% + 8px);
   left: 0;
   width: 240px;
+  max-height: 290px;
+  overflow-y: auto;
   background: #0F172A;
   border: 1px solid rgba(148, 163, 184, 0.3);
   border-radius: var(--radius-md);
   box-shadow: 0 16px 32px rgba(0, 0, 0, 0.45);
   list-style: none;
   padding: 8px 0;
-  z-index: 50;
+  z-index: 60;
   display: none;
 }
 
@@ -602,6 +606,12 @@ input, select {
   width: 14px;
   height: 14px;
   color: var(--accent-cyan);
+  display: none;
+  flex-shrink: 0;
+}
+
+.city-dropdown-item.selected svg {
+  display: inline-block;
 }
 
 .hero-search-input-wrap {

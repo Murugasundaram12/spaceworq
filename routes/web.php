@@ -186,16 +186,28 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
     Route::middleware(['auth', 'super.admin'])->group(function (): void {
         Route::post('/logout', [AdminAuthController::class, 'logout'])->name('logout');
 
-        Route::middleware('permission:admin.read')->get('/dashboard', [AdminPortalController::class, 'dashboard'])->name('dashboard');
+        Route::middleware('permission:admin.read')->group(function (): void {
+            Route::get('/dashboard', [AdminPortalController::class, 'dashboard'])->name('dashboard');
+            Route::prefix('reports')->name('reports.')->group(function (): void {
+                Route::get('/bookings', [AdminPortalController::class, 'bookingsReport'])->name('bookings');
+                Route::get('/bookings/export', [AdminPortalController::class, 'bookingsReportExport'])->name('bookings.export');
+                Route::get('/reserve-requests', [AdminPortalController::class, 'reserveRequestsReport'])->name('reserve-requests');
+                Route::get('/reserve-requests/export', [AdminPortalController::class, 'reserveRequestsReportExport'])->name('reserve-requests.export');
+                Route::get('/inventory', [AdminPortalController::class, 'inventoryReport'])->name('inventory');
+                Route::get('/inventory/export', [AdminPortalController::class, 'inventoryReportExport'])->name('inventory.export');
+            });
+        });
 
         Route::middleware('permission:admin.providers.manage')->group(function (): void {
             Route::get('/providers', [AdminPortalController::class, 'providers'])->name('providers.index');
+            Route::post('/providers', [AdminPortalController::class, 'storeProvider'])->name('providers.store');
             Route::get('/providers/{provider}', [AdminPortalController::class, 'showProvider'])->name('providers.show');
             Route::patch('/providers/{provider}/status', [AdminPortalController::class, 'updateProviderStatus'])->name('providers.status');
             Route::post('/providers/{provider}/verify-kyc', [AdminPortalController::class, 'verifyProviderKyc'])->name('providers.verify-kyc');
             Route::get('/provider-documents/{document}/download', [AdminPortalController::class, 'downloadProviderDocument'])->name('provider-documents.download');
 
             Route::get('/customers', [AdminPortalController::class, 'customers'])->name('customers.index');
+            Route::get('/customers/{user}', [AdminPortalController::class, 'showCustomer'])->name('customers.show');
             Route::patch('/customers/{user}/status', [AdminPortalController::class, 'updateCustomerStatus'])->name('customers.status');
         });
 
@@ -224,6 +236,12 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             Route::get('/master-data', [AdminPortalController::class, 'masterData'])->name('master-data.index');
             Route::post('/cities', [AdminPortalController::class, 'storeCity'])->name('cities.store');
             Route::patch('/cities/{city}', [AdminPortalController::class, 'updateCity'])->name('cities.update');
+            Route::post('/localities', [AdminPortalController::class, 'storeLocality'])->name('localities.store');
+            Route::patch('/localities/{locality}', [AdminPortalController::class, 'updateLocality'])->name('localities.update');
+            Route::post('/categories', [AdminPortalController::class, 'storeCategory'])->name('categories.store');
+            Route::post('/subcategories', [AdminPortalController::class, 'storeSubcategory'])->name('subcategories.store');
+            Route::post('/amenities', [AdminPortalController::class, 'storeAmenity'])->name('amenities.store');
+            Route::patch('/amenities/{amenity}', [AdminPortalController::class, 'updateAmenity'])->name('amenities.update');
         });
 
         Route::middleware('permission:admin.audit_logs.view')->group(function (): void {
@@ -232,7 +250,25 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
 
         Route::middleware('permission:admin.bookings.manage')->group(function (): void {
             Route::get('/bookings', [AdminPortalController::class, 'bookings'])->name('bookings.index');
+            Route::get('/bookings/{booking}', [AdminPortalController::class, 'showBooking'])->name('bookings.show');
+            Route::post('/bookings/{booking}/refund', [AdminPortalController::class, 'recordBookingRefund'])->name('bookings.refund');
             Route::get('/reserve-requests', [AdminPortalController::class, 'reserveRequests'])->name('reserve-requests.index');
+        });
+
+        Route::middleware('permission:admin.payments.view')->group(function (): void {
+            Route::get('/payments', [AdminPortalController::class, 'payments'])->name('payments.index');
+        });
+
+        Route::middleware('permission:admin.coupons.manage')->group(function (): void {
+            Route::get('/coupons', [AdminPortalController::class, 'coupons'])->name('coupons.index');
+            Route::post('/coupons', [AdminPortalController::class, 'storeCoupon'])->name('coupons.store');
+            Route::patch('/coupons/{coupon}', [AdminPortalController::class, 'updateCoupon'])->name('coupons.update');
+            Route::delete('/coupons/{coupon}', [AdminPortalController::class, 'deleteCoupon'])->name('coupons.destroy');
+        });
+
+        Route::middleware('permission:admin.settings.manage')->group(function (): void {
+            Route::get('/settings', [AdminPortalController::class, 'settings'])->name('settings.index');
+            Route::put('/settings', [AdminPortalController::class, 'upsertSetting'])->name('settings.upsert');
         });
     });
 });

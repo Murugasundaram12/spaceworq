@@ -11,12 +11,19 @@
     Open: "#ea6c00",
     "In Progress": "#0284c7",
     Review: "#6366f1",
+    "In Review": "#6366f1",
     Discussion: "#0ea5e9",
     Completed: "#16a34a",
+    ACTIVE: "#16a34a",
+    Active: "#0284c7",
+    Upcoming: "#ea6c00",
+    PENDING_PAYMENT: "#d97706",
+    DRAFT: "#94a3b8",
+    INACTIVE: "#64748b",
+    SUSPENDED: "#dc2626",
+    REJECTED: "#dc2626",
     Cancelled: "#64748b",
     Rejected: "#dc2626",
-    Upcoming: "#ea6c00",
-    Active: "#0284c7",
   };
 
   function escapeHtml(value) {
@@ -31,12 +38,16 @@
   function getActiveFilters() {
     const wsSel = document.getElementById("reportWorkspaceFilter");
     const selectedOpt = wsSel?.options[wsSel.selectedIndex];
+    const provSel = document.getElementById("reportProviderFilter");
+    const selectedProv = provSel?.options[provSel.selectedIndex];
     return {
       fromDate: document.getElementById("reportFromDate")?.value || "",
       toDate: document.getElementById("reportToDate")?.value || "",
       status: document.getElementById("reportStatusFilter")?.value || "all",
       workspace: wsSel?.value || "all",
       workspaceId: selectedOpt?.getAttribute("data-ws-id") || "",
+      provider: provSel?.value || "all",
+      providerId: selectedProv?.getAttribute("data-provider-id") || "",
       location: document.getElementById("reportLocationFilter")?.value || "all",
       category: document.getElementById("reportCategoryFilter")?.value || "all",
     };
@@ -47,6 +58,7 @@
     return REPORT_RECORDS.filter(function (rec) {
       if (f.status !== "all" && rec.status !== f.status) return false;
       if (f.workspace !== "all" && rec.workspaceKey !== f.workspace) return false;
+      if (f.provider !== "all" && rec.providerKey !== f.provider) return false;
       if (f.location !== "all" && rec.location !== f.location) return false;
       if (f.category !== "all" && rec.category !== f.category) return false;
       if (f.fromDate && rec.isoDate < f.fromDate) return false;
@@ -147,10 +159,11 @@
     const pillLoc = document.getElementById("pillTotalLocations");
     const exportBtn = document.getElementById("exportCsvBtn");
 
+    const reqLabel = BOOT.type === "inventory" ? "Total Listings" : "Total Requests";
     if (kpiReq) kpiReq.textContent = String(records.length);
     if (kpiWs) kpiWs.textContent = String(uniqueWorkspaces);
     if (kpiLoc) kpiLoc.textContent = String(uniqueLocations);
-    if (pillReq) pillReq.textContent = `Total Requests: ${records.length}`;
+    if (pillReq) pillReq.textContent = `${reqLabel}: ${records.length}`;
     if (pillWs) pillWs.textContent = `Workspaces: ${uniqueWorkspaces}`;
     if (pillLoc) pillLoc.textContent = `Locations: ${uniqueLocations}`;
     if (exportBtn) exportBtn.disabled = records.length === 0;
@@ -186,6 +199,7 @@
       "reportToDate",
       "reportStatusFilter",
       "reportWorkspaceFilter",
+      "reportProviderFilter",
       "reportLocationFilter",
       "reportCategoryFilter",
     ].forEach(function (id) {
@@ -193,12 +207,20 @@
     });
 
     document.getElementById("reportResetBtn")?.addEventListener("click", function () {
-      document.getElementById("reportFromDate").value = "";
-      document.getElementById("reportToDate").value = "";
-      document.getElementById("reportStatusFilter").value = "all";
-      document.getElementById("reportWorkspaceFilter").value = "all";
-      document.getElementById("reportLocationFilter").value = "all";
-      document.getElementById("reportCategoryFilter").value = "all";
+      const fd = document.getElementById("reportFromDate");
+      const td = document.getElementById("reportToDate");
+      const sf = document.getElementById("reportStatusFilter");
+      const wf = document.getElementById("reportWorkspaceFilter");
+      const pf = document.getElementById("reportProviderFilter");
+      const lf = document.getElementById("reportLocationFilter");
+      const cf = document.getElementById("reportCategoryFilter");
+      if (fd) fd.value = "";
+      if (td) td.value = "";
+      if (sf) sf.value = "all";
+      if (wf) wf.value = "all";
+      if (pf) pf.value = "all";
+      if (lf) lf.value = "all";
+      if (cf) cf.value = "all";
       renderReport();
     });
 
@@ -207,6 +229,7 @@
       const f = getActiveFilters();
       const params = new URLSearchParams();
       if (f.workspaceId) params.set("workspace_id", f.workspaceId);
+      if (f.providerId) params.set("provider_id", f.providerId);
       if (f.status && f.status !== "all") params.set("status", f.status);
       if (f.fromDate) params.set("from_date", f.fromDate);
       if (f.toDate) params.set("to_date", f.toDate);

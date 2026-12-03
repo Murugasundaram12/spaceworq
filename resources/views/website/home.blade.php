@@ -5,8 +5,8 @@
 
 @section('content')
   <!-- ==========================================================================
-         Hero Section
-         ========================================================================== -->
+           Hero Section
+           ========================================================================== -->
   <main>
     <section class="hero-section" id="heroSection">
       <div class="hero-glow-circle"></div>
@@ -76,24 +76,21 @@
                       <polyline points="20 6 9 17 4 12"></polyline>
                     </svg>
                   </li>
-                  <li class="city-dropdown-item" data-city="bengaluru" data-name="Bengaluru">
-                    <span>Bengaluru</span>
-                  </li>
-                  <li class="city-dropdown-item" data-city="chennai" data-name="Chennai">
-                    <span>Chennai</span>
-                  </li>
-                  <li class="city-dropdown-item" data-city="mumbai" data-name="Mumbai">
-                    <span>Mumbai</span>
-                  </li>
-                  <li class="city-dropdown-item" data-city="delhi-ncr" data-name="Delhi NCR">
-                    <span>Delhi NCR</span>
-                  </li>
-                  <li class="city-dropdown-item" data-city="hyderabad" data-name="Hyderabad">
-                    <span>Hyderabad</span>
-                  </li>
-                  <li class="city-dropdown-item" data-city="pune" data-name="Pune">
-                    <span>Pune</span>
-                  </li>
+                  @forelse ($cities ?? [] as $c)
+                    <li class="city-dropdown-item" data-city="{{ $c->slug }}" data-name="{{ $c->name }}">
+                      <span>{{ $c->name }}</span>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                      </svg>
+                    </li>
+                  @empty
+                    <li class="city-dropdown-item" data-city="bengaluru" data-name="Bengaluru">
+                      <span>Bengaluru</span>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                      </svg>
+                    </li>
+                  @endforelse
                 </ul>
               </div>
 
@@ -133,8 +130,8 @@
     </section>
 
     <!-- ==========================================================================
-           Featured Cities Section (Instant Booking)
-           ========================================================================== -->
+             Featured Cities Section (Instant Booking)
+             ========================================================================== -->
     <section class="featured-cities-section">
       <div class="container">
         <div class="cities-card-container">
@@ -162,8 +159,8 @@
     </section>
 
     <!-- ==========================================================================
-           Journey Band (3 Value Cards)
-           ========================================================================== -->
+             Journey Band (3 Value Cards)
+             ========================================================================== -->
     <section class="journey-band-section">
       <div class="container">
         <div class="journey-grid">
@@ -215,8 +212,8 @@
     </section>
 
     <!-- ==========================================================================
-           Expansion Opportunities Section (Matching Screenshot)
-           ========================================================================== -->
+             Expansion Opportunities Section (Matching Screenshot)
+             ========================================================================== -->
     <section class="expansion-section" id="expansionSection">
       <div class="container">
         <div class="expansion-banner-card">
@@ -292,8 +289,8 @@
     </section>
 
     <!-- ==========================================================================
-           Category Showcase ("One platform. Every kind of workday.")
-           ========================================================================== -->
+             Category Showcase ("One platform. Every kind of workday.")
+             ========================================================================== -->
     <section class="category-showcase-section" id="onePlatformSection">
       <div class="container">
         <div class="section-head">
@@ -309,8 +306,8 @@
     </section>
 
     <!-- ==========================================================================
-           Enterprise Consultation Callout Banner
-           ========================================================================== -->
+             Enterprise Consultation Callout Banner
+             ========================================================================== -->
     <section class="enterprise-section">
       <div class="container">
         <div class="enterprise-banner">
@@ -336,8 +333,8 @@
     </section>
 
     <!-- ==========================================================================
-           Live Workspaces Catalog & Discovery Engine
-           ========================================================================== -->
+             Live Workspaces Catalog & Discovery Engine
+             ========================================================================== -->
     <section class="workspace-catalog-section" id="workspacesCatalog">
       <div class="container">
         <!-- Filter Toolbar -->
@@ -408,8 +405,8 @@
     </section>
 
     <!-- ==========================================================================
-           How It Works Section ("Find and book a workspace in three simple steps.")
-           ========================================================================== -->
+             How It Works Section ("Find and book a workspace in three simple steps.")
+             ========================================================================== -->
     <section class="how-it-works-section" id="howItWorks">
       <div class="container">
         <div class="section-head">
@@ -464,8 +461,8 @@
     </section>
 
     <!-- ==========================================================================
-           Why Choose SpaceWorq Section
-           ========================================================================== -->
+             Why Choose SpaceWorq Section
+             ========================================================================== -->
     <section class="why-choose-section" id="whyChooseUs">
       <div class="container">
         <div class="why-choose-box">
@@ -509,8 +506,8 @@
   </main>
 
   <!-- ==========================================================================
-         Comparison Floating Bar
-         ========================================================================== -->
+           Comparison Floating Bar
+           ========================================================================== -->
   <div class="comparison-floating-bar" id="comparisonFloatingBar">
     <div class="compare-bar-info">
       <span class="compare-badge" id="compareCountDisplay">0</span>
@@ -523,8 +520,8 @@
   </div>
 
   <!-- ==========================================================================
-         Modals
-         ========================================================================== -->
+           Modals
+           ========================================================================== -->
 
   <!-- 1. Comparison Modal -->
   <div class="modal-overlay" id="comparisonModal" role="dialog" aria-modal="true">
@@ -637,7 +634,8 @@
           @endphp
           <div class="form-group">
             <label class="form-label" for="couponInput">
-              Promo Code{{ $__activeCouponCodes !== [] ? ' (Try: ' . implode(', ', $__activeCouponCodes) . ')' : ' (Optional)' }}
+              Promo
+              Code{{ $__activeCouponCodes !== [] ? ' (Try: ' . implode(', ', $__activeCouponCodes) . ')' : ' (Optional)' }}
             </label>
             <div class="coupon-row">
               <input type="text" class="form-control" id="couponInput" placeholder="Enter coupon code" />
@@ -778,7 +776,7 @@
         $mapped = $catMap[$catCode] ?? ['key' => 'longterm', 'label' => ($w->category?->name ?? 'Workspace')];
         $sortedImages = $w->images->sortBy('sort_order')->values();
         $primaryImg = $sortedImages->firstWhere('is_primary', true) ?? $sortedImages->first();
-        $imageUrls = $sortedImages->map(fn ($img) => route('api.v1.workspaces.published.image', ['workspace' => $w->id, 'image' => $img->id], false))->values()->all();
+        $imageUrls = $sortedImages->map(fn($img) => route('api.v1.workspaces.published.image', ['workspace' => $w->id, 'image' => $img->id], false))->values()->all();
         $primaryUrl = $primaryImg
           ? route('api.v1.workspaces.published.image', ['workspace' => $w->id, 'image' => $primaryImg->id], false)
           : asset('assets/images/space1.png');

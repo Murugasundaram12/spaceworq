@@ -14,8 +14,11 @@
       <a href="{{ route('admin.providers.index', ['status' => \App\Models\Provider::STATUS_PENDING]) }}" class="btn btn-primary btn-sm px-3 fw-semibold">
         Pending Providers ({{ $metrics['providers_pending'] ?? 0 }})
       </a>
-      <a href="{{ route('admin.workspaces.index', ['approval_status' => 'PENDING']) }}" class="btn btn-outline-primary btn-sm px-3 fw-semibold">
+      <a href="{{ route('admin.workspaces.index', ['status' => \App\Models\Workspace::STATUS_IN_REVIEW]) }}" class="btn btn-outline-primary btn-sm px-3 fw-semibold">
         Workspaces In Review ({{ $metrics['workspaces_pending_review'] ?? 0 }})
+      </a>
+      <a href="{{ route('admin.reports.bookings') }}" class="btn btn-outline-secondary btn-sm px-3 fw-semibold">
+        Platform Reports
       </a>
     </div>
   </section>
@@ -25,11 +28,14 @@
       <div class="col-12 col-sm-6 col-xl-4">
         <article class="kpi-card">
           <div class="kpi-card-header">
-            <span class="kpi-label">Registered Customers</span>
-            <span class="kpi-icon-badge kpi-icon-indigo" aria-hidden="true">C</span>
+            <span class="kpi-label">Gross Paid Revenue</span>
+            <span class="kpi-icon-badge kpi-icon-emerald" aria-hidden="true">₹</span>
           </div>
-          <div class="kpi-value">{{ $metrics['customers_total'] ?? 0 }}</div>
-          <p class="kpi-caption">Active &amp; registered accounts</p>
+          <div class="kpi-value">₹{{ number_format((float) ($metrics['gross_paid_revenue'] ?? 0), 2) }}</div>
+          <p class="kpi-caption">
+            Net ₹{{ number_format((float) ($metrics['net_revenue'] ?? 0), 2) }} ·
+            <a href="{{ route('admin.payments.index') }}">Payments &amp; Refunds</a>
+          </p>
         </article>
       </div>
 
@@ -40,7 +46,10 @@
             <span class="kpi-icon-badge kpi-icon-emerald" aria-hidden="true">P</span>
           </div>
           <div class="kpi-value">{{ $metrics['providers_approved'] ?? 0 }}</div>
-          <p class="kpi-caption">{{ $metrics['providers_pending'] ?? 0 }} pending · {{ $metrics['providers_kyc_pending'] ?? 0 }} KYC under review</p>
+          <p class="kpi-caption">
+            {{ $metrics['providers_pending'] ?? 0 }} pending · {{ $metrics['providers_kyc_pending'] ?? 0 }} KYC review ·
+            <a href="{{ route('admin.providers.index') }}">Manage</a>
+          </p>
         </article>
       </div>
 
@@ -51,29 +60,10 @@
             <span class="kpi-icon-badge kpi-icon-amber" aria-hidden="true">W</span>
           </div>
           <div class="kpi-value">{{ $metrics['workspaces_total'] ?? 0 }}</div>
-          <p class="kpi-caption">{{ $metrics['workspaces_published'] ?? 0 }} published · {{ $metrics['workspaces_pending_review'] ?? 0 }} in review</p>
-        </article>
-      </div>
-
-      <div class="col-12 col-sm-6 col-xl-4">
-        <article class="kpi-card">
-          <div class="kpi-card-header">
-            <span class="kpi-label">Open Consultations</span>
-            <span class="kpi-icon-badge kpi-icon-sky" aria-hidden="true">Q</span>
-          </div>
-          <div class="kpi-value">{{ $metrics['consultations_open'] ?? 0 }}</div>
-          <p class="kpi-caption">New enterprise requests</p>
-        </article>
-      </div>
-
-      <div class="col-12 col-sm-6 col-xl-4">
-        <article class="kpi-card">
-          <div class="kpi-card-header">
-            <span class="kpi-label">New Partner Inquiries</span>
-            <span class="kpi-icon-badge kpi-icon-violet" aria-hidden="true">I</span>
-          </div>
-          <div class="kpi-value">{{ $metrics['partner_inquiries_open'] ?? 0 }}</div>
-          <p class="kpi-caption">Providers, building owners &amp; developers</p>
+          <p class="kpi-caption">
+            {{ $metrics['workspaces_published'] ?? 0 }} published · {{ $metrics['workspaces_pending_review'] ?? 0 }} in review ·
+            <a href="{{ route('admin.workspaces.index') }}">Moderate</a>
+          </p>
         </article>
       </div>
 
@@ -108,11 +98,56 @@
       <div class="col-12 col-sm-6 col-xl-4">
         <article class="kpi-card">
           <div class="kpi-card-header">
-            <span class="kpi-label">Workspace Reviews</span>
-            <span class="kpi-icon-badge kpi-icon-indigo" aria-hidden="true">R</span>
+            <span class="kpi-label">Registered Customers</span>
+            <span class="kpi-icon-badge kpi-icon-indigo" aria-hidden="true">C</span>
+          </div>
+          <div class="kpi-value">{{ $metrics['customers_total'] ?? 0 }}</div>
+          <p class="kpi-caption">
+            Active &amp; registered ·
+            <a href="{{ route('admin.customers.index') }}">Directory</a>
+          </p>
+        </article>
+      </div>
+
+      <div class="col-12 col-sm-6 col-xl-4">
+        <article class="kpi-card">
+          <div class="kpi-card-header">
+            <span class="kpi-label">Open Consultations &amp; Tickets</span>
+            <span class="kpi-icon-badge kpi-icon-sky" aria-hidden="true">Q</span>
+          </div>
+          <div class="kpi-value">{{ ($metrics['consultations_open'] ?? 0) + ($metrics['support_tickets_open'] ?? 0) }}</div>
+          <p class="kpi-caption">
+            <a href="{{ route('admin.consultations.index') }}">{{ $metrics['consultations_open'] ?? 0 }} consultations</a> ·
+            <a href="{{ route('admin.support-tickets.index') }}">{{ $metrics['support_tickets_open'] ?? 0 }} tickets</a>
+          </p>
+        </article>
+      </div>
+
+      <div class="col-12 col-sm-6 col-xl-4">
+        <article class="kpi-card">
+          <div class="kpi-card-header">
+            <span class="kpi-label">New Partner Inquiries</span>
+            <span class="kpi-icon-badge kpi-icon-violet" aria-hidden="true">I</span>
+          </div>
+          <div class="kpi-value">{{ $metrics['partner_inquiries_open'] ?? 0 }}</div>
+          <p class="kpi-caption">
+            Providers, owners &amp; developers ·
+            <a href="{{ route('admin.partner-inquiries.index') }}">View leads</a>
+          </p>
+        </article>
+      </div>
+
+      <div class="col-12 col-sm-6 col-xl-4">
+        <article class="kpi-card">
+          <div class="kpi-card-header">
+            <span class="kpi-label">Reviews &amp; Active Coupons</span>
+            <span class="kpi-icon-badge kpi-icon-indigo" aria-hidden="true">★</span>
           </div>
           <div class="kpi-value">{{ $metrics['reviews_total'] ?? 0 }}</div>
-          <p class="kpi-caption">Customer review submissions</p>
+          <p class="kpi-caption">
+            <a href="{{ route('admin.reviews.index') }}">Moderate reviews</a> ·
+            <a href="{{ route('admin.coupons.index') }}">{{ $metrics['coupons_active'] ?? 0 }} active coupons</a>
+          </p>
         </article>
       </div>
     </div>

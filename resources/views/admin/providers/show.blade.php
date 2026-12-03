@@ -55,7 +55,7 @@
         </ul>
       </div>
 
-      <div class="surface-card">
+      <div class="surface-card mb-4">
         <h2 class="section-card-title">Submitted KYC Documents</h2>
         @if ($provider->documents->isEmpty())
           <p class="text-muted small mb-0">No KYC documents uploaded yet.</p>
@@ -75,6 +75,48 @@
                     Download
                   </a>
                 </div>
+              </li>
+            @endforeach
+          </ul>
+        @endif
+      </div>
+
+      <div class="surface-card mb-4">
+        <h2 class="section-card-title">Payout Bank Accounts ({{ $provider->bankAccounts?->count() ?? 0 }})</h2>
+        @if (($provider->bankAccounts ?? collect())->isEmpty())
+          <p class="text-muted small mb-0">No bank accounts registered yet.</p>
+        @else
+          <ul class="workspace-list">
+            @foreach ($provider->bankAccounts as $ba)
+              <li class="workspace-list-item">
+                <div>
+                  <div class="workspace-name">{{ $ba->bank_name }} — {{ $ba->account_holder_name }}</div>
+                  <div class="small text-muted">IFSC: {{ $ba->ifsc_code }} · A/C: ****{{ $ba->account_last_four }}</div>
+                </div>
+                @if ($ba->is_primary)
+                  <span class="status-pill status-pill-active">Primary</span>
+                @endif
+              </li>
+            @endforeach
+          </ul>
+        @endif
+      </div>
+
+      <div class="surface-card">
+        <h2 class="section-card-title">Provider Workspaces ({{ $provider->workspaces?->count() ?? 0 }})</h2>
+        @if (($provider->workspaces ?? collect())->isEmpty())
+          <p class="text-muted small mb-0">No workspaces created by this provider yet.</p>
+        @else
+          <ul class="workspace-list">
+            @foreach ($provider->workspaces as $ws)
+              <li class="workspace-list-item">
+                <div>
+                  <div class="workspace-name">
+                    <a href="{{ route('admin.workspaces.show', $ws) }}" class="text-decoration-none">{{ $ws->name }}</a>
+                  </div>
+                  <div class="small text-muted">{{ $ws->code }} · {{ $ws->category?->name ?: '—' }} · {{ $ws->city?->name ?: '—' }}</div>
+                </div>
+                <span class="status-pill {{ $ws->is_published ? 'status-pill-active' : 'status-pill-inactive' }}">{{ $ws->status }}</span>
               </li>
             @endforeach
           </ul>
@@ -155,3 +197,28 @@
     </div>
   </div>
 @endsection
+
+@push('scripts')
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      const statusSel = document.getElementById('providerStatusSelect');
+      const statusNotes = document.getElementById('providerStatusNotes');
+      const kycSel = document.getElementById('providerKycSelect');
+      const kycNotes = document.getElementById('providerKycNotes');
+
+      function syncStatusReq() {
+        if (!statusSel || !statusNotes) return;
+        statusNotes.required = ['REJECTED', 'SUSPENDED'].includes(statusSel.value);
+      }
+      function syncKycReq() {
+        if (!kycSel || !kycNotes) return;
+        kycNotes.required = kycSel.value === 'KYC_REJECTED';
+      }
+
+      statusSel?.addEventListener('change', syncStatusReq);
+      kycSel?.addEventListener('change', syncKycReq);
+      syncStatusReq();
+      syncKycReq();
+    });
+  </script>
+@endpush

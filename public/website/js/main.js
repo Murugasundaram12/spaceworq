@@ -415,6 +415,11 @@ document.addEventListener('DOMContentLoaded', () => {
           state.selectedCity = cityName;
           citySelectorLabel.textContent = cityName;
         }
+        const activeCityKey = normalizeCityKey(state.selectedCity);
+        document.querySelectorAll('.city-dropdown-item').forEach(i => {
+          const itemKey = normalizeCityKey(i.dataset.city || i.dataset.name);
+          i.classList.toggle('selected', activeCityKey === 'all' ? i.dataset.city === 'all' : itemKey === activeCityKey);
+        });
         renderFeaturedCities();
         filterAndRenderWorkspaces();
 
@@ -560,6 +565,9 @@ document.addEventListener('DOMContentLoaded', () => {
       if (searchInput) searchInput.value = '';
       if (clearSearchBtn) clearSearchBtn.classList.remove('visible');
       if (citySelectorLabel) citySelectorLabel.textContent = 'All Cities';
+      document.querySelectorAll('.city-dropdown-item').forEach(i => {
+        i.classList.toggle('selected', i.dataset.city === 'all');
+      });
 
       quickNavChips.forEach(c => c.classList.remove('active'));
       tabFilterBtns.forEach(b => b.classList.toggle('active', b.dataset.category === 'all'));

@@ -20,6 +20,7 @@ use App\Services\Payment\RazorpayPaymentGateway;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -33,6 +34,8 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Paginator::useBootstrapFive();
+
         Gate::policy(Provider::class, ProviderPolicy::class);
         Gate::policy(Workspace::class, WorkspacePolicy::class);
         Gate::policy(Booking::class, BookingPolicy::class);

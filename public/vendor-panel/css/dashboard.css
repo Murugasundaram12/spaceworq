@@ -700,12 +700,16 @@ body.sidebar-collapsed .admin-main {
    ========================================================================== */
 
 .surface-card {
-  height: 100%;
+  height: auto;
   background-color: #ffffff;
   border-radius: var(--sw-card-radius);
   border: 1px solid rgba(226, 232, 240, 0.85);
   box-shadow: 0 4px 18px rgba(99, 117, 168, 0.065);
   padding: 24px 26px;
+}
+
+.align-items-stretch > [class*="col-"] > .surface-card:only-child {
+  height: 100%;
 }
 
 .overview-card {

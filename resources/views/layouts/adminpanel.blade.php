@@ -45,6 +45,7 @@
     $avatarChar = strtoupper(substr((string) ($currentUser?->first_name ?: $displayEmail), 0, 1)) ?: 'A';
     $layoutActive = in_array($activeMenu, ['templates', 'template-mapping'], true);
     $reportsActive = in_array($activeMenu, ['reports-reserve', 'reports-instant'], true);
+    $adminReportsActive = in_array($activeMenu, ['admin-reports-bookings', 'admin-reports-reserve', 'admin-reports-inventory'], true);
     $showVendorStatusMenu = false; // Temporarily hidden; set true to restore Application Status menu
     $showVendorProfileMenu = false; // Temporarily hidden; set true to restore Company Profile & KYC menu
   @endphp
@@ -144,6 +145,54 @@
             <span class="sidebar-nav-text">Reserve Requests</span>
           </a>
 
+          <a href="{{ route('admin.payments.index') }}" class="sidebar-nav-link {{ $activeMenu === 'payments' ? 'active' : '' }}" title="Payments & Refunds">
+            <span class="sidebar-nav-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect>
+                <line x1="1" y1="10" x2="23" y2="10"></line>
+              </svg>
+            </span>
+            <span class="sidebar-nav-text">Payments &amp; Refunds</span>
+          </a>
+
+          <a href="{{ route('admin.coupons.index') }}" class="sidebar-nav-link {{ $activeMenu === 'coupons' ? 'active' : '' }}" title="Coupons & Offers">
+            <span class="sidebar-nav-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+                <line x1="7" y1="7" x2="7.01" y2="7"></line>
+              </svg>
+            </span>
+            <span class="sidebar-nav-text">Coupons &amp; Offers</span>
+          </a>
+
+          <button
+            type="button"
+            class="sidebar-nav-link {{ $adminReportsActive ? 'active' : '' }}"
+            data-bs-toggle="collapse"
+            data-bs-target="#adminReportsSubmenu"
+            aria-expanded="{{ $adminReportsActive ? 'true' : 'false' }}"
+            aria-controls="adminReportsSubmenu"
+            title="Reports"
+          >
+            <span class="sidebar-nav-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                <path d="M8 16v-4"></path>
+                <path d="M12 16V8"></path>
+                <path d="M16 16v-6"></path>
+              </svg>
+            </span>
+            <span class="sidebar-nav-text">Reports</span>
+            <svg class="sidebar-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+          <ul id="adminReportsSubmenu" class="sidebar-submenu collapse {{ $adminReportsActive ? 'show' : '' }}">
+            <li><a href="{{ route('admin.reports.bookings') }}" class="sidebar-submenu-link {{ $activeMenu === 'admin-reports-bookings' ? 'active' : '' }}">Bookings &amp; Revenue Report</a></li>
+            <li><a href="{{ route('admin.reports.reserve-requests') }}" class="sidebar-submenu-link {{ $activeMenu === 'admin-reports-reserve' ? 'active' : '' }}">Reserve Requests Report</a></li>
+            <li><a href="{{ route('admin.reports.inventory') }}" class="sidebar-submenu-link {{ $activeMenu === 'admin-reports-inventory' ? 'active' : '' }}">Workspace Inventory Report</a></li>
+          </ul>
+
           <a href="{{ route('admin.consultations.index') }}" class="sidebar-nav-link {{ $activeMenu === 'consultations' ? 'active' : '' }}" title="Consultations">
             <span class="sidebar-nav-icon" aria-hidden="true">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -192,6 +241,16 @@
               </svg>
             </span>
             <span class="sidebar-nav-text">Master Data</span>
+          </a>
+
+          <a href="{{ route('admin.settings.index') }}" class="sidebar-nav-link {{ $activeMenu === 'settings' ? 'active' : '' }}" title="Platform Settings">
+            <span class="sidebar-nav-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+              </svg>
+            </span>
+            <span class="sidebar-nav-text">Platform Settings</span>
           </a>
 
           <a href="{{ route('admin.audit-logs.index') }}" class="sidebar-nav-link {{ $activeMenu === 'audit-logs' ? 'active' : '' }}" title="Audit Logs">
@@ -457,14 +516,19 @@
 
       collapseBtn?.addEventListener('click', function () {
         shell?.classList.toggle('is-collapsed');
+        document.body.classList.toggle('sidebar-collapsed');
       });
 
       mobileToggle?.addEventListener('click', function () {
         shell?.classList.toggle('mobile-open');
+        const isOpen = document.body.classList.toggle('sidebar-mobile-open');
+        backdrop?.classList.toggle('show', isOpen);
       });
 
       backdrop?.addEventListener('click', function () {
         shell?.classList.remove('mobile-open');
+        document.body.classList.remove('sidebar-mobile-open');
+        backdrop?.classList.remove('show');
       });
     });
   </script>

@@ -324,8 +324,10 @@
 .report-date-body {
   flex: 1 1 auto;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 4px;
 }
 
 .report-date-empty {
