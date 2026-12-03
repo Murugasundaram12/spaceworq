@@ -21,9 +21,9 @@ class CreateInstantBookingRequest extends FormRequest
             'end_time' => ['nullable', 'regex:/^\d{2}:\d{2}(:\d{2})?$/', 'required_if:slot,custom'],
             'coupon_code' => ['nullable', 'string', 'max:60'],
             'idempotency_key' => ['nullable', 'string', 'max:100'],
-            'contact_name' => ['nullable', 'string', 'max:120'],
-            'contact_email' => ['nullable', 'email', 'max:150'],
-            'contact_phone' => ['nullable', 'string', 'max:25'],
+            'contact_name' => ['nullable', 'string', 'min:2', 'max:120'],
+            'contact_email' => ['nullable', 'email:rfc', 'max:150'],
+            'contact_phone' => ['nullable', 'string', 'regex:/^[\d\s\-()+]{7,25}$/', 'max:25'],
         ];
     }
 }

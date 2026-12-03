@@ -1180,6 +1180,18 @@
         if (document.getElementById("wsDescriptionEditor")) {
           document.getElementById("wsDescriptionEditor").innerHTML = workspace.description_html || "";
         }
+        const editGstEl = document.getElementById("wsGstEnabledInput");
+        const editTaxRateEl = document.getElementById("wsTaxRateInput");
+        const editTaxRateWrap = document.getElementById("taxRateWrap");
+        if (editGstEl) {
+          editGstEl.checked = Boolean(workspace.gst_enabled);
+        }
+        if (editTaxRateEl) {
+          editTaxRateEl.value = workspace.tax_rate !== null && workspace.tax_rate !== undefined ? String(workspace.tax_rate) : "18";
+        }
+        if (editTaxRateWrap) {
+          editTaxRateWrap.classList.toggle("visible", Boolean(workspace.gst_enabled));
+        }
         setActiveWorkspaceType(workspace.category, workspace.subcategory);
         const editPriceEl = document.querySelector("#listingConfigCards .wm-listing-card.selected .wm-listing-price-input[type='number']");
         if (editPriceEl) {
