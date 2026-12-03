@@ -1008,6 +1008,7 @@
           available_seats: availSeats,
           gst_enabled: gstEnabled,
           tax_rate: taxRate,
+          is_instant_bookable: categoryName === "Day Pass" || categoryName === "Meetings & Events",
           status: status,
           pricing: Object.keys(pricing).length ? pricing : undefined,
         };
@@ -1180,6 +1181,10 @@
           document.getElementById("wsDescriptionEditor").innerHTML = workspace.description_html || "";
         }
         setActiveWorkspaceType(workspace.category, workspace.subcategory);
+        const editPriceEl = document.querySelector("#listingConfigCards .wm-listing-card.selected .wm-listing-price-input[type='number']");
+        if (editPriceEl) {
+          editPriceEl.value = workspace.price !== null && workspace.price !== undefined ? String(workspace.price) : "";
+        }
         selectedImages = Array.isArray(workspace.images)
           ? workspace.images.map(function (img) {
             return {

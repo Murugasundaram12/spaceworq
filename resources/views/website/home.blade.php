@@ -831,6 +831,7 @@
       loginUrl: @json(route('login'))
     };
   </script>
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <script src="{{ asset('website/js/data.js') }}"></script>
   <script src="{{ asset('website/js/main.js') }}"></script>
 @endpush

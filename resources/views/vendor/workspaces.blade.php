@@ -660,6 +660,8 @@
   <script>
     @php
       $__wsPayload = $workspaces->map(function ($w) {
+        $__cfg = $w->listingConfigs->firstWhere('subcategory_id', $w->subcategory_id) ?? $w->listingConfigs->first();
+        $__savedPrice = $__cfg ? ($__cfg->price_per_day ?? $__cfg->price_per_hour ?? $__cfg->price_per_month) : null;
         return [
           'id' => $w->id,
           'name' => $w->name,
@@ -681,6 +683,8 @@
           'available_seats' => (int) ($w->available_seats ?: 0),
           'gst_enabled' => (bool) $w->gst_enabled,
           'tax_rate' => (float) ($w->tax_rate ?: 18),
+          'is_instant_bookable' => (bool) $w->is_instant_bookable,
+          'price' => $__savedPrice !== null ? (float) $__savedPrice : null,
           'description_html' => $w->description_html ?? '',
           'status' => $w->status,
           'approval_status' => $w->approval_status,
