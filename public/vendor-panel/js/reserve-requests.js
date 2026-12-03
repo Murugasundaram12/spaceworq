@@ -128,7 +128,7 @@
             </td>
             <td>${escapeHtml(req.workspaceName)}</td>
             <td>
-              <div>${escapeHtml(req.requestedSeats)} Seats</div>
+              <div>${escapeHtml(req.requestedSeats)} ${Number(req.requestedSeats) === 1 ? "Seat" : "Seats"}</div>
               <div class="small text-muted">${req.moveInDate ? "Move-in: " + escapeHtml(req.moveInDate) : ""}</div>
             </td>
             <td>${escapeHtml(req.reminders)}</td>

@@ -291,7 +291,10 @@ class CustomerAuthController extends Controller
             'cities' => City::query()->where('is_active', true)->orderBy('sort_order')->get(),
             'bookings' => \App\Models\Booking::query()
                 ->where('customer_user_id', $user->id)
-                ->with('workspace:id,name')
+                ->with([
+                    'workspace:id,name,address_line',
+                    'paymentTransactions' => fn ($q) => $q->latest('id'),
+                ])
                 ->latest('id')
                 ->limit(20)
                 ->get(),

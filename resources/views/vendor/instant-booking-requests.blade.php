@@ -92,6 +92,10 @@
       <span>Total</span>
       <span class="rr-pill-count" data-count-status="all">0</span>
     </button>
+    <button type="button" class="rr-status-pill rr-pill-review" data-status="PENDING_PAYMENT" aria-pressed="false">
+      <span>Pending Payment</span>
+      <span class="rr-pill-count" data-count-status="PENDING_PAYMENT">0</span>
+    </button>
     <button type="button" class="rr-status-pill rr-pill-open" data-status="Upcoming" aria-pressed="false">
       <span>Upcoming</span>
       <span class="rr-pill-count" data-count-status="Upcoming">0</span>

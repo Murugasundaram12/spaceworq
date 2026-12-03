@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="csrf-token" content="{{ csrf_token() }}" />
-  <title>@yield('title', 'AdminPanel')</title>
+  <title>@yield('title', 'Provider')</title>
 
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -59,7 +59,7 @@
       <div class="sidebar-brand-box">
         <a href="{{ $portalMode === 'admin' ? route('admin.dashboard') : ($isVendorOperational ? route('provider.dashboard') : route('provider.status')) }}" class="sidebar-brand-link">
           <span class="brand-avatar-badge" aria-hidden="true">{{ $portalMode === 'admin' ? 'S' : 'A' }}</span>
-          <span class="sidebar-brand-name">{{ $portalMode === 'admin' ? 'SuperAdmin' : 'AdminPanel' }}</span>
+          <span class="sidebar-brand-name">{{ $portalMode === 'admin' ? 'SuperAdmin' : 'Provider' }}</span>
         </a>
         <button
           type="button"
@@ -121,6 +121,27 @@
               </svg>
             </span>
             <span class="sidebar-nav-text">Customers</span>
+          </a>
+
+          <a href="{{ route('admin.bookings.index') }}" class="sidebar-nav-link {{ $activeMenu === 'bookings' ? 'active' : '' }}" title="Instant Bookings">
+            <span class="sidebar-nav-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+              </svg>
+            </span>
+            <span class="sidebar-nav-text">Instant Bookings</span>
+          </a>
+
+          <a href="{{ route('admin.reserve-requests.index') }}" class="sidebar-nav-link {{ $activeMenu === 'reserve-requests' ? 'active' : '' }}" title="Reserve Requests">
+            <span class="sidebar-nav-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+              </svg>
+            </span>
+            <span class="sidebar-nav-text">Reserve Requests</span>
           </a>
 
           <a href="{{ route('admin.consultations.index') }}" class="sidebar-nav-link {{ $activeMenu === 'consultations' ? 'active' : '' }}" title="Consultations">
@@ -379,7 +400,7 @@
       <header class="mobile-topbar">
         <a href="{{ $portalMode === 'admin' ? route('admin.dashboard') : ($isVendorOperational ? route('provider.dashboard') : route('provider.status')) }}" class="sidebar-brand-link">
           <span class="brand-avatar-badge" aria-hidden="true">{{ $portalMode === 'admin' ? 'S' : 'A' }}</span>
-          <span class="sidebar-brand-name">{{ $portalMode === 'admin' ? 'SuperAdmin' : 'AdminPanel' }}</span>
+          <span class="sidebar-brand-name">{{ $portalMode === 'admin' ? 'SuperAdmin' : 'Provider' }}</span>
         </a>
         <button
           type="button"

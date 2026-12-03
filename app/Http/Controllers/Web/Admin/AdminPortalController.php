@@ -5,12 +5,14 @@ namespace App\Http\Controllers\Web\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Amenity;
 use App\Models\AuditLog;
+use App\Models\Booking;
 use App\Models\City;
 use App\Models\Consultation;
 use App\Models\Locality;
 use App\Models\PartnerInquiry;
 use App\Models\Provider;
 use App\Models\ProviderDocument;
+use App\Models\ReserveRequest;
 use App\Models\SupportTicket;
 use App\Models\User;
 use App\Models\Workspace;
@@ -58,6 +60,10 @@ class AdminPortalController extends Controller
                 'consultations_open' => Consultation::query()->where('status', 'NEW')->count(),
                 'partner_inquiries_open' => PartnerInquiry::query()->where('status', 'NEW')->count(),
                 'reviews_total' => WorkspaceReview::query()->count(),
+                'bookings_total' => Booking::query()->count(),
+                'bookings_paid' => Booking::query()->where('payment_status', Booking::PAYMENT_PAID)->count(),
+                'reserve_requests_total' => ReserveRequest::query()->count(),
+                'reserve_requests_open' => ReserveRequest::query()->where('status', 'Open')->count(),
             ],
             'recentAuditLogs' => AuditLog::query()->with('actor:id,name,email')->latest('id')->limit(10)->get(),
         ]);
@@ -584,6 +590,82 @@ class AdminPortalController extends Controller
 
         return $this->renderPortalView('admin.audit-logs.index', [
             'auditLogs' => $query->paginate(30),
+        ]);
+    }
+
+    public function bookings(Request $request): View|Response
+    {
+        $query = Booking::query()
+            ->with([
+                'workspace:id,name,code',
+                'provider:id,company_name',
+                'customer:id,name,email,mobile',
+            ])
+            ->latest('id');
+
+        if ($request->filled('status')) {
+            $query->where('status', (string) $request->input('status'));
+        }
+        if ($request->filled('payment_status')) {
+            $query->where('payment_status', (string) $request->input('payment_status'));
+        }
+        if ($request->filled('provider_id')) {
+            $query->where('provider_id', (int) $request->input('provider_id'));
+        }
+        if ($request->filled('q')) {
+            $term = '%' . strtolower(trim((string) $request->input('q'))) . '%';
+            $query->where(function ($q) use ($term): void {
+                $q->whereRaw('LOWER(booking_reference) LIKE ?', [$term])
+                    ->orWhereHas('customer', function ($cq) use ($term): void {
+                        $cq->whereRaw('LOWER(name) LIKE ?', [$term])
+                            ->orWhereRaw('LOWER(email) LIKE ?', [$term]);
+                    })
+                    ->orWhereHas('workspace', function ($wq) use ($term): void {
+                        $wq->whereRaw('LOWER(name) LIKE ?', [$term]);
+                    });
+            });
+        }
+
+        return $this->renderPortalView('admin.bookings.index', [
+            'bookings' => $query->paginate(20),
+            'providers' => Provider::query()->orderBy('company_name')->get(['id', 'company_name']),
+        ]);
+    }
+
+    public function reserveRequests(Request $request): View|Response
+    {
+        $query = ReserveRequest::query()
+            ->with([
+                'workspace:id,name,code',
+                'provider:id,company_name',
+                'customer:id,name,email,mobile',
+                'assignedStaff.user:id,name',
+            ])
+            ->latest('id');
+
+        if ($request->filled('status')) {
+            $query->where('status', (string) $request->input('status'));
+        }
+        if ($request->filled('provider_id')) {
+            $query->where('provider_id', (int) $request->input('provider_id'));
+        }
+        if ($request->filled('q')) {
+            $term = '%' . strtolower(trim((string) $request->input('q'))) . '%';
+            $query->where(function ($q) use ($term): void {
+                $q->whereRaw('LOWER(request_code) LIKE ?', [$term])
+                    ->orWhereHas('customer', function ($cq) use ($term): void {
+                        $cq->whereRaw('LOWER(name) LIKE ?', [$term])
+                            ->orWhereRaw('LOWER(email) LIKE ?', [$term]);
+                    })
+                    ->orWhereHas('workspace', function ($wq) use ($term): void {
+                        $wq->whereRaw('LOWER(name) LIKE ?', [$term]);
+                    });
+            });
+        }
+
+        return $this->renderPortalView('admin.reserve-requests.index', [
+            'reserveRequests' => $query->paginate(20),
+            'providers' => Provider::query()->orderBy('company_name')->get(['id', 'company_name']),
         ]);
     }
 }

@@ -613,10 +613,16 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Sort
+    const getSortPrice = (item, fallback) => {
+      if (item.category === 'Day Pass') return item.priceDay ?? item.priceMonth ?? item.priceMeetingHour ?? fallback;
+      if (item.category === 'Meetings & Events') return item.priceMeetingHour ?? item.priceDay ?? item.priceMonth ?? fallback;
+      return item.priceMonth ?? item.priceDay ?? item.priceMeetingHour ?? fallback;
+    };
+
     if (state.sortBy === 'priceLowHigh') {
-      list.sort((a, b) => (a.priceMonth ?? a.priceDay ?? a.priceMeetingHour ?? 99999999) - (b.priceMonth ?? b.priceDay ?? b.priceMeetingHour ?? 99999999));
+      list.sort((a, b) => getSortPrice(a, 99999999) - getSortPrice(b, 99999999));
     } else if (state.sortBy === 'priceHighLow') {
-      list.sort((a, b) => (b.priceMonth ?? b.priceDay ?? b.priceMeetingHour ?? 0) - (a.priceMonth ?? a.priceDay ?? a.priceMeetingHour ?? 0));
+      list.sort((a, b) => getSortPrice(b, 0) - getSortPrice(a, 0));
     } else if (state.sortBy === 'rating') {
       list.sort((a, b) => (b.rating || 0) - (a.rating || 0) || (b.reviews || 0) - (a.reviews || 0));
     }
@@ -1534,10 +1540,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (floatingInstantBookBtn) {
     floatingInstantBookBtn.addEventListener('click', () => {
-      const isLoggedIn = Boolean(window.__SPACEWORQ_CONFIG__?.isAuthenticated);
+      const isLoggedIn = Boolean(window.__SPACEWORQ_SERVER_DATA__?.isCustomerAuthenticated || window.__SPACEWORQ_CONFIG__?.isAuthenticated);
 
       if (isLoggedIn) {
-        const defaultSpaceId = state.currentBookingSpace ? state.currentBookingSpace.id : (SpaceWorqData.workspaces[0] ? SpaceWorqData.workspaces[0].id : null);
+        const instantSpace = (SpaceWorqData.workspaces || []).find(w => w.instantBookable) || SpaceWorqData.workspaces[0];
+        const defaultSpaceId = state.currentBookingSpace ? state.currentBookingSpace.id : (instantSpace ? instantSpace.id : null);
         if (defaultSpaceId) {
           openBookingModal(defaultSpaceId);
         } else {
@@ -1545,7 +1552,12 @@ document.addEventListener('DOMContentLoaded', () => {
           if (catalog) catalog.scrollIntoView({ behavior: 'smooth' });
         }
       } else {
-        openModal(authRequiredModal);
+        const loginUrl = window.__SPACEWORQ_SERVER_DATA__?.loginUrl || '/login';
+        if (authRequiredModal && authRequiredModal.querySelector('a, button')) {
+          openModal(authRequiredModal);
+        } else {
+          window.location.href = loginUrl;
+        }
       }
     });
   }

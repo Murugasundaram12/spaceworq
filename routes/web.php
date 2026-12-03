@@ -38,6 +38,9 @@ Route::middleware(['auth', 'user.type:customer'])->group(function (): void {
     Route::post('/bookings/{booking}/payments/verify', [CustomerPaymentController::class, 'verify'])
         ->middleware('throttle:booking')
         ->name('customer.bookings.payments.verify');
+    Route::post('/bookings/{booking}/cancel', [\App\Http\Controllers\Api\V1\Customer\BookingController::class, 'cancel'])
+        ->middleware('throttle:booking')
+        ->name('customer.bookings.cancel');
 });
 
 // Customer Web Session Authentication & Onboarding Profile
@@ -225,6 +228,11 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
 
         Route::middleware('permission:admin.audit_logs.view')->group(function (): void {
             Route::get('/audit-logs', [AdminPortalController::class, 'auditLogs'])->name('audit-logs.index');
+        });
+
+        Route::middleware('permission:admin.bookings.manage')->group(function (): void {
+            Route::get('/bookings', [AdminPortalController::class, 'bookings'])->name('bookings.index');
+            Route::get('/reserve-requests', [AdminPortalController::class, 'reserveRequests'])->name('reserve-requests.index');
         });
     });
 });

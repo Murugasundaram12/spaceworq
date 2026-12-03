@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="csrf-token" content="{{ csrf_token() }}" />
-  <title>Create Partner Account — AdminPanel</title>
+  <title>Create Partner Account — Provider</title>
 
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -29,28 +29,28 @@
   <main class="auth-wrapper">
     <!-- Mobile Compact Brand Header -->
     <header class="mobile-brand-header">
-      <a href="{{ route('provider.login') }}" class="brand-logo" aria-label="AdminPanel Home">
+      <a href="{{ route('provider.login') }}" class="brand-logo" aria-label="Provider Home">
         <svg class="brand-logo-icon" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <rect x="3" y="3" width="13" height="13" rx="3.5" fill="#FFFFFF" />
           <rect x="20" y="3" width="13" height="13" rx="3.5" fill="#FFFFFF" fill-opacity="0.72" />
           <rect x="3" y="20" width="13" height="13" rx="3.5" fill="#FFFFFF" fill-opacity="0.72" />
           <rect x="20" y="20" width="13" height="13" rx="3.5" fill="#FFFFFF" />
         </svg>
-        <span class="brand-logo-text">AdminPanel</span>
+        <span class="brand-logo-text">Provider</span>
       </a>
     </header>
 
     <!-- Left Hero Brand Panel -->
-    <section class="auth-brand-panel" aria-label="AdminPanel platform highlights">
+    <section class="auth-brand-panel" aria-label="Provider platform highlights">
       <div class="auth-brand-content">
-        <a href="{{ route('provider.login') }}" class="brand-logo" aria-label="AdminPanel Home">
+        <a href="{{ route('provider.login') }}" class="brand-logo" aria-label="Provider Home">
           <svg class="brand-logo-icon" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
             <rect x="3" y="3" width="13" height="13" rx="3.5" fill="#FFFFFF" />
             <rect x="20" y="3" width="13" height="13" rx="3.5" fill="#FFFFFF" fill-opacity="0.72" />
             <rect x="3" y="20" width="13" height="13" rx="3.5" fill="#FFFFFF" fill-opacity="0.72" />
             <rect x="20" y="20" width="13" height="13" rx="3.5" fill="#FFFFFF" />
           </svg>
-          <span class="brand-logo-text">AdminPanel</span>
+          <span class="brand-logo-text">Provider</span>
         </a>
 
         <h1 class="brand-heading">

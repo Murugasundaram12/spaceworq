@@ -173,7 +173,7 @@
           </div>
 
           <div id="tmCurrentSummaryStrip" class="tm-current-strip">
-            <strong>Current:</strong> Assigned Floor: None | Elements: 0 | Partner: AdminPanel
+            <strong>Current:</strong> Assigned Floor: None | Elements: 0 | Partner: Provider
           </div>
 
           <div class="tm-modal-footer">

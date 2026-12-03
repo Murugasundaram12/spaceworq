@@ -40,7 +40,7 @@
     templates = [];
   }
 
-  function persistTemplates() {}
+  function persistTemplates() { }
 
   function setStatusBanner(message, isSuccess) {
     const banner = document.getElementById("tmStatusBanner");
@@ -56,7 +56,7 @@
     const floorText = floorVal || "None";
     const strip = document.getElementById("tmCurrentSummaryStrip");
     if (strip) {
-      strip.innerHTML = `<strong>Current:</strong> Assigned Floor: ${escapeHtml(floorText)} | Elements: ${elements.length} | Partner: AdminPanel`;
+      strip.innerHTML = `<strong>Current:</strong> Assigned Floor: ${escapeHtml(floorText)} | Elements: ${elements.length} | Partner: Provider`;
     }
   }
 
@@ -268,10 +268,10 @@
     container.innerHTML = `
       <div class="tm-template-list">
         ${templates
-          .map(function (tpl) {
-            const isLoaded = tpl.id === loadedTemplateId;
-            const floorText = tpl.assignedFloor ? ` · ${tpl.assignedFloor}` : "";
-            return `
+        .map(function (tpl) {
+          const isLoaded = tpl.id === loadedTemplateId;
+          const floorText = tpl.assignedFloor ? ` · ${tpl.assignedFloor}` : "";
+          return `
               <div class="tm-template-item ${isLoaded ? "is-loaded" : ""}">
                 <div class="tm-template-item-name">${escapeHtml(tpl.name)}</div>
                 <div class="tm-template-item-meta">${tpl.elements.length} elements${escapeHtml(floorText)}</div>
@@ -281,8 +281,8 @@
                   <button type="button" class="tm-mini-btn btn-danger-outline" data-tpl-action="delete" data-tpl-id="${escapeHtml(tpl.id)}">Delete</button>
                 </div>
               </div>`;
-          })
-          .join("")}
+        })
+        .join("")}
       </div>`;
   }
 

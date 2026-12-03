@@ -94,7 +94,7 @@
               </div>
               <div class="col-12">
                 <label for="userEmail" class="form-label">Email Address</label>
-                <input type="email" id="userEmail" name="email" class="form-control" placeholder="user@adminpanel.com" required />
+                <input type="email" id="userEmail" name="email" class="form-control" placeholder="user@provider.com" required />
               </div>
               <div class="col-12">
                 <label for="userMobile" class="form-label">Mobile Number</label>

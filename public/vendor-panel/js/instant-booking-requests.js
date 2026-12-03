@@ -59,7 +59,7 @@
 
   function updateStatusCounts() {
     const byWs = getWorkspaceFiltered();
-    const counts = { all: byWs.length };
+    const counts = { all: byWs.length, PENDING_PAYMENT: 0 };
     ALL_STATUSES.forEach(function (st) {
       counts[st] = 0;
     });
@@ -75,8 +75,13 @@
     });
   }
 
+  function formatStatusLabel(status) {
+    return status === "PENDING_PAYMENT" ? "Pending Payment" : status;
+  }
+
   function getStatusClass(status) {
     const map = {
+      PENDING_PAYMENT: "rr-pill-review",
       Upcoming: "rr-pill-open",
       Active: "rr-pill-progress",
       "In Progress": "rr-pill-progress",
@@ -113,10 +118,15 @@
           )
           .join("");
 
-        const statusOptions = ALL_STATUSES.map(function (st) {
+        const pendingOpt = b.status === "PENDING_PAYMENT"
+          ? '<option value="PENDING_PAYMENT" selected disabled>Pending Payment</option>'
+          : "";
+        const statusOptions = pendingOpt + ALL_STATUSES.map(function (st) {
           const sel = b.status === st ? "selected" : "";
           return `<option value="${escapeHtml(st)}" ${sel}>${escapeHtml(st)}</option>`;
         }).join("");
+
+        const seatLabel = Number(b.seatCount) === 1 ? "Seat" : "Seats";
 
         return `
           <tr data-row-id="${b.id}">
@@ -128,10 +138,10 @@
             <td>${escapeHtml(b.workspaceName)}</td>
             <td>
               <div>${escapeHtml(b.bookingDate)} · ${escapeHtml(b.slotType)}</div>
-              <div class="small text-muted">${escapeHtml(b.seatCount)} Seats · ₹${Number(b.totalAmount || 0).toLocaleString("en-IN")} (${escapeHtml(b.paymentStatus)})</div>
+              <div class="small text-muted">${escapeHtml(b.seatCount)} ${seatLabel} · ₹${Number(b.totalAmount || 0).toLocaleString("en-IN")} (${escapeHtml(b.paymentStatus)})</div>
             </td>
             <td>
-              <span class="rr-status-pill ${getStatusClass(b.status)}">${escapeHtml(b.status)}</span>
+              <span class="rr-status-pill ${getStatusClass(b.status)}">${escapeHtml(formatStatusLabel(b.status))}</span>
             </td>
             <td>
               <input type="text" class="form-control form-control-sm rr-remarks-input" data-remarks-id="${b.id}" value="${escapeHtml(b.remarks)}" placeholder="Add remarks..." />

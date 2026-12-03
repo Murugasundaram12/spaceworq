@@ -80,6 +80,34 @@
       <div class="col-12 col-sm-6 col-xl-4">
         <article class="kpi-card">
           <div class="kpi-card-header">
+            <span class="kpi-label">Instant Bookings</span>
+            <span class="kpi-icon-badge kpi-icon-emerald" aria-hidden="true">B</span>
+          </div>
+          <div class="kpi-value">{{ $metrics['bookings_total'] ?? 0 }}</div>
+          <p class="kpi-caption">
+            {{ $metrics['bookings_paid'] ?? 0 }} paid ·
+            <a href="{{ route('admin.bookings.index') }}">View all</a>
+          </p>
+        </article>
+      </div>
+
+      <div class="col-12 col-sm-6 col-xl-4">
+        <article class="kpi-card">
+          <div class="kpi-card-header">
+            <span class="kpi-label">Reserve Requests</span>
+            <span class="kpi-icon-badge kpi-icon-amber" aria-hidden="true">R</span>
+          </div>
+          <div class="kpi-value">{{ $metrics['reserve_requests_total'] ?? 0 }}</div>
+          <p class="kpi-caption">
+            {{ $metrics['reserve_requests_open'] ?? 0 }} open ·
+            <a href="{{ route('admin.reserve-requests.index') }}">View all</a>
+          </p>
+        </article>
+      </div>
+
+      <div class="col-12 col-sm-6 col-xl-4">
+        <article class="kpi-card">
+          <div class="kpi-card-header">
             <span class="kpi-label">Workspace Reviews</span>
             <span class="kpi-icon-badge kpi-icon-indigo" aria-hidden="true">R</span>
           </div>

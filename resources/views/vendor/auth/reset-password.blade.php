@@ -15,27 +15,27 @@
 <body>
   <main class="auth-wrapper">
     <header class="mobile-brand-header">
-      <a href="{{ route('provider.login') }}" class="brand-logo" aria-label="AdminPanel Home">
+      <a href="{{ route('provider.login') }}" class="brand-logo" aria-label="Provider Home">
         <svg class="brand-logo-icon" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <rect x="3" y="3" width="13" height="13" rx="3.5" fill="#FFFFFF" />
           <rect x="20" y="3" width="13" height="13" rx="3.5" fill="#FFFFFF" fill-opacity="0.72" />
           <rect x="3" y="20" width="13" height="13" rx="3.5" fill="#FFFFFF" fill-opacity="0.72" />
           <rect x="20" y="20" width="13" height="13" rx="3.5" fill="#FFFFFF" />
         </svg>
-        <span class="brand-logo-text">AdminPanel</span>
+        <span class="brand-logo-text">Provider</span>
       </a>
     </header>
 
-    <section class="auth-brand-panel" aria-label="AdminPanel platform highlights">
+    <section class="auth-brand-panel" aria-label="Provider platform highlights">
       <div class="auth-brand-content">
-        <a href="{{ route('provider.login') }}" class="brand-logo" aria-label="AdminPanel Home">
+        <a href="{{ route('provider.login') }}" class="brand-logo" aria-label="Provider Home">
           <svg class="brand-logo-icon" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
             <rect x="3" y="3" width="13" height="13" rx="3.5" fill="#FFFFFF" />
             <rect x="20" y="3" width="13" height="13" rx="3.5" fill="#FFFFFF" fill-opacity="0.72" />
             <rect x="3" y="20" width="13" height="13" rx="3.5" fill="#FFFFFF" fill-opacity="0.72" />
             <rect x="20" y="20" width="13" height="13" rx="3.5" fill="#FFFFFF" />
           </svg>
-          <span class="brand-logo-text">AdminPanel</span>
+          <span class="brand-logo-text">Provider</span>
         </a>
         <h1 class="brand-heading">Create a new<br />partner<br />password</h1>
         <p class="brand-description">Set a strong password of at least 8 characters to regain access to your partner workspace tools.</p>

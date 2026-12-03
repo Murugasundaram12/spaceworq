@@ -991,6 +991,12 @@
           ? state.workspaces.find((w) => w.code === editingCode || String(w.id) === editingCode)
           : null;
 
+        const amenityIds = Array.from(
+          document.querySelectorAll("#amenitiesGrid input[type='checkbox']:checked")
+        )
+          .map((cb) => Number(cb.value))
+          .filter((id) => Number.isInteger(id) && id > 0);
+
         const payload = {
           name: name,
           category_id: matchedCat?.id,
@@ -1009,6 +1015,7 @@
           gst_enabled: gstEnabled,
           tax_rate: taxRate,
           is_instant_bookable: categoryName === "Day Pass" || categoryName === "Meetings & Events",
+          amenity_ids: amenityIds,
           status: status,
           pricing: Object.keys(pricing).length ? pricing : undefined,
         };
@@ -1192,6 +1199,10 @@
         if (editTaxRateWrap) {
           editTaxRateWrap.classList.toggle("visible", Boolean(workspace.gst_enabled));
         }
+        const wsAmenityIds = Array.isArray(workspace.amenity_ids) ? workspace.amenity_ids.map(Number) : [];
+        document.querySelectorAll("#amenitiesGrid input[type='checkbox']").forEach(function (cb) {
+          cb.checked = wsAmenityIds.includes(Number(cb.value));
+        });
         setActiveWorkspaceType(workspace.category, workspace.subcategory);
         const editPriceEl = document.querySelector("#listingConfigCards .wm-listing-card.selected .wm-listing-price-input[type='number']");
         if (editPriceEl) {
