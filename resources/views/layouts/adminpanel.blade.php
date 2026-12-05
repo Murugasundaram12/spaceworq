@@ -50,7 +50,7 @@
     $showVendorProfileMenu = false; // Temporarily hidden; set true to restore Company Profile & KYC menu
   @endphp
 
-  <div class="admin-shell">
+  <div class="admin-shell portal-{{ $portalMode === 'admin' ? 'admin' : 'vendor' }}">
     <!-- Mobile Backdrop -->
     <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
 

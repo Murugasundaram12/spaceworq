@@ -112,7 +112,8 @@
   border: 1px solid #64748b;
   border-radius: 16px;
   padding: 15px 16px;
-  margin-bottom: 16px;
+  margin-bottom: 22px;
+  overflow: visible;
 }
 
 .report-filter-row-top {

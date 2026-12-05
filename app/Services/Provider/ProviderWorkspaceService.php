@@ -40,6 +40,11 @@ class ProviderWorkspaceService
         }
 
         $city = City::query()->findOrFail($data['city_id']);
+        if (! $city->is_active) {
+            throw ValidationException::withMessages([
+                'city_id' => ['Selected city is currently inactive and cannot accept new workspaces.'],
+            ]);
+        }
         if (! empty($data['locality_id'])) {
             $locality = Locality::query()->findOrFail($data['locality_id']);
             if ($locality->city_id !== $city->id) {
@@ -146,6 +151,12 @@ class ProviderWorkspaceService
             }
 
             $cityId = $data['city_id'] ?? $workspace->city_id;
+            $targetCity = City::query()->findOrFail($cityId);
+            if ((int) $cityId !== (int) $workspace->city_id && ! $targetCity->is_active) {
+                throw ValidationException::withMessages([
+                    'city_id' => ['Selected city is currently inactive.'],
+                ]);
+            }
             if (! empty($data['locality_id'])) {
                 $locality = Locality::query()->findOrFail($data['locality_id']);
                 if ($locality->city_id !== (int) $cityId) {
@@ -188,6 +199,11 @@ class ProviderWorkspaceService
                         'status' => ['Workspace must be approved by Super Admin before becoming ACTIVE.'],
                     ]);
                 }
+                if ($targetStatus === Workspace::STATUS_ACTIVE && ! $targetCity->is_active) {
+                    throw ValidationException::withMessages([
+                        'city_id' => ['Cannot activate or publish a workspace in an inactive city.'],
+                    ]);
+                }
                 $updates['status'] = $targetStatus;
                 if ($workspace->approval_status === Workspace::APPROVAL_APPROVED) {
                     $updates['is_published'] = $targetStatus === Workspace::STATUS_ACTIVE;
@@ -219,10 +235,15 @@ class ProviderWorkspaceService
 
     public function submitForReview(Workspace $workspace, User $actor): Workspace
     {
-        $workspace->loadMissing('provider');
+        $workspace->loadMissing(['provider', 'city']);
         if (! $workspace->provider || ! $workspace->provider->isVerifiedAndActive()) {
             throw ValidationException::withMessages([
                 'provider' => ['Only active, KYC-verified providers can submit workspaces for review.'],
+            ]);
+        }
+        if (! $workspace->city || ! $workspace->city->is_active) {
+            throw ValidationException::withMessages([
+                'city_id' => ['Cannot submit a workspace for review under an inactive city.'],
             ]);
         }
 

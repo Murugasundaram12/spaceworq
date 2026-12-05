@@ -5,6 +5,7 @@ namespace App\Services\Provider;
 use App\Models\Booking;
 use App\Models\Provider;
 use App\Models\ReserveRequest;
+use App\Support\CsvSanitizer;
 use Illuminate\Database\Eloquent\Builder;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -68,7 +69,7 @@ class ProviderReportService
             fputcsv($out, ['Request Code', 'Workspace Code', 'Workspace Name', 'Customer Name', 'Customer Email', 'Requested Seats', 'Move-in Date', 'Status', 'Reminders', 'Created At']);
 
             foreach ($rows as $row) {
-                fputcsv($out, [
+                fputcsv($out, CsvSanitizer::sanitizeRow([
                     $row->request_code,
                     $row->workspace?->code ?? '',
                     $row->workspace?->name ?? '',
@@ -79,7 +80,7 @@ class ProviderReportService
                     $row->status,
                     $row->reminders_count,
                     $row->created_at?->toIso8601String() ?? '',
-                ]);
+                ]));
             }
 
             fclose($out);
@@ -97,7 +98,7 @@ class ProviderReportService
             fputcsv($out, ['Booking Ref', 'Workspace Code', 'Workspace Name', 'Customer Name', 'Booking Date', 'Slot', 'Seats', 'Total Amount', 'Currency', 'Status', 'Payment Status', 'Created At']);
 
             foreach ($rows as $row) {
-                fputcsv($out, [
+                fputcsv($out, CsvSanitizer::sanitizeRow([
                     $row->booking_reference,
                     $row->workspace?->code ?? '',
                     $row->workspace?->name ?? '',
@@ -110,7 +111,7 @@ class ProviderReportService
                     $row->status,
                     $row->payment_status,
                     $row->created_at?->toIso8601String() ?? '',
-                ]);
+                ]));
             }
 
             fclose($out);

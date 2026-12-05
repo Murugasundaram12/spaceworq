@@ -32,8 +32,8 @@ class PaymentService
             throw new HttpException(403, 'Forbidden: you do not own this booking.');
         }
 
-        if ($booking->payment_status === Booking::PAYMENT_PAID) {
-            throw ValidationException::withMessages(['booking' => ['Booking is already paid.']]);
+        if (in_array($booking->payment_status, Booking::SETTLED_PAYMENT_STATUSES, true)) {
+            throw ValidationException::withMessages(['booking' => ['Booking payment has already been settled.']]);
         }
 
         if ($booking->status === Booking::STATUS_CANCELLED) {
@@ -321,7 +321,7 @@ class PaymentService
         string $paymentId,
         bool $fromWebhook
     ): array {
-        if ($lockedTx->status === PaymentTransaction::STATUS_CAPTURED && $lockedBooking->payment_status === Booking::PAYMENT_PAID) {
+        if (in_array($lockedTx->status, PaymentTransaction::SETTLED_STATUSES, true) && in_array($lockedBooking->payment_status, Booking::SETTLED_PAYMENT_STATUSES, true)) {
             return [
                 'confirmed' => true,
                 'already_processed' => true,
@@ -330,7 +330,7 @@ class PaymentService
             ];
         }
 
-        if ($lockedBooking->payment_status === Booking::PAYMENT_PAID) {
+        if (in_array($lockedBooking->payment_status, Booking::SETTLED_PAYMENT_STATUSES, true)) {
             $lockedTx->forceFill([
                 'gateway_payment_id' => $paymentId ?: $lockedTx->gateway_payment_id,
                 'status' => PaymentTransaction::STATUS_FAILED,
@@ -461,7 +461,7 @@ class PaymentService
 
     private function handlePaymentFailure(Booking $lockedBooking, PaymentTransaction $lockedTx, $reservations): void
     {
-        if ($lockedTx->status === PaymentTransaction::STATUS_CAPTURED || $lockedBooking->payment_status === Booking::PAYMENT_PAID) {
+        if (in_array($lockedTx->status, PaymentTransaction::SETTLED_STATUSES, true) || in_array($lockedBooking->payment_status, Booking::SETTLED_PAYMENT_STATUSES, true)) {
             return;
         }
 

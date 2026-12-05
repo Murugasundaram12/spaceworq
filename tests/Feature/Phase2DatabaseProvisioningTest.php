@@ -229,7 +229,10 @@ class Phase2DatabaseProvisioningTest extends TestCase
                 'status' => 'NEW',
             ]);
 
-            Artisan::call('migrate:rollback', ['--database' => 'sqlite_ddl_check', '--step' => 1]);
+            Artisan::call('migrate:rollback', [
+                '--database' => 'sqlite_ddl_check',
+                '--path' => 'database/migrations/2026_11_27_000001_add_onboarding_moderation_and_admin_tracking_columns.php',
+            ]);
             $this->assertFalse(Schema::connection('sqlite_ddl_check')->hasColumns('providers', ['submitted_at', 'status_reason', 'status_updated_at', 'status_updated_by']));
             $this->assertFalse(Schema::connection('sqlite_ddl_check')->hasColumns('workspace_reviews', ['moderated_by', 'moderated_at', 'moderation_notes']));
             $this->assertFalse(Schema::connection('sqlite_ddl_check')->hasColumns('consultations', ['handled_by', 'handled_at']));
@@ -240,7 +243,10 @@ class Phase2DatabaseProvisioningTest extends TestCase
             $this->assertDatabaseHas('consultations', ['id' => $isolatedConsultation->id, 'company_name' => 'RollbackWorks'], 'sqlite_ddl_check');
             $this->assertDatabaseHas('partner_inquiries', ['id' => $isolatedInquiry->id, 'entity_name' => 'RollbackHub'], 'sqlite_ddl_check');
 
-            Artisan::call('migrate', ['--database' => 'sqlite_ddl_check']);
+            Artisan::call('migrate', [
+                '--database' => 'sqlite_ddl_check',
+                '--path' => 'database/migrations/2026_11_27_000001_add_onboarding_moderation_and_admin_tracking_columns.php',
+            ]);
             $this->assertTrue(Schema::connection('sqlite_ddl_check')->hasColumns('providers', ['submitted_at', 'status_reason', 'status_updated_at', 'status_updated_by']));
             $this->assertTrue(Schema::connection('sqlite_ddl_check')->hasColumns('workspace_reviews', ['moderated_by', 'moderated_at', 'moderation_notes']));
             $this->assertTrue(Schema::connection('sqlite_ddl_check')->hasColumns('consultations', ['handled_by', 'handled_at']));

@@ -77,13 +77,19 @@ class AdminWorkspaceApprovalController extends Controller
             'notes' => ['nullable', 'string', 'max:1000', 'required_if:decision,REJECT,SUSPEND'],
         ]);
 
-        $workspace->loadMissing('provider.owner');
+        $workspace->loadMissing(['provider.owner', 'city']);
         $decision = $validated['decision'];
 
         if ($decision === 'APPROVE') {
             if (! $workspace->provider || $workspace->provider->kyc_status !== Provider::KYC_VERIFIED || $workspace->provider->status !== Provider::STATUS_ACTIVE) {
                 throw ValidationException::withMessages([
                     'provider' => ['Provider account must be ACTIVE and KYC VERIFIED before approving a workspace.'],
+                ]);
+            }
+
+            if (! $workspace->city || ! $workspace->city->is_active) {
+                throw ValidationException::withMessages([
+                    'city' => ['Cannot approve or publish a workspace under an inactive city.'],
                 ]);
             }
         }

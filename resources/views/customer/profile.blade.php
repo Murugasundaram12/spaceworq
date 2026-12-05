@@ -202,10 +202,14 @@
                   @foreach ($bookings as $bk)
                     @php
                       $__upperStatus = strtoupper((string) $bk->status);
-                      $__isPaid = strtoupper((string) $bk->payment_status) === 'PAID';
-                      $__canPay = !$__isPaid && !in_array($__upperStatus, ['CANCELLED', 'EXPIRED', 'COMPLETED'], true);
+                      $__upperPayment = strtoupper((string) $bk->payment_status);
+                      $__isSettled = in_array($__upperPayment, ['PAID', 'PARTIALLY_REFUNDED', 'REFUNDED'], true);
+                      $__isPaid = in_array($__upperPayment, ['PAID', 'PARTIALLY_REFUNDED'], true);
+                      $__canPay = !$__isSettled && !in_array($__upperStatus, ['CANCELLED', 'EXPIRED', 'COMPLETED'], true);
                       $__canCancel = !in_array($__upperStatus, ['CANCELLED', 'EXPIRED', 'COMPLETED'], true);
-                      $__paidPayment = $bk->paymentTransactions->firstWhere('status', 'CAPTURED') ?? $bk->paymentTransactions->first();
+                      $__paidPayment = $bk->paymentTransactions->firstWhere('status', 'CAPTURED')
+                        ?? $bk->paymentTransactions->firstWhere('status', 'PARTIALLY_REFUNDED')
+                        ?? $bk->paymentTransactions->first();
                     @endphp
                     <tr style="border-bottom:1px solid #F1F6F7;">
                       <td style="padding:8px 6px; font-weight:600;">{{ $bk->booking_reference }}</td>

@@ -18,7 +18,7 @@
       </p>
     </div>
     <div class="d-flex flex-wrap gap-2 align-items-center">
-      <span class="wm-status-badge {{ $booking->payment_status === \App\Models\Booking::PAYMENT_PAID ? 'wm-status-active' : 'wm-status-inactive' }}">
+      <span class="wm-status-badge {{ $booking->payment_status === \App\Models\Booking::PAYMENT_PAID ? 'wm-status-active' : ($booking->payment_status === \App\Models\Booking::PAYMENT_PARTIALLY_REFUNDED ? 'wm-status-review' : 'wm-status-inactive') }}">
         Payment: {{ $booking->payment_status }}
       </span>
       <span class="wm-status-badge {{ in_array($booking->status, [\App\Models\Booking::STATUS_UPCOMING, \App\Models\Booking::STATUS_ACTIVE, \App\Models\Booking::STATUS_COMPLETED], true) ? 'wm-status-active' : 'wm-status-inactive' }}">
@@ -89,7 +89,7 @@
                     <td class="font-monospace small fw-semibold">{{ $tx->gateway_payment_id ?: '—' }}</td>
                     <td>₹{{ number_format((float) $tx->amount, 2) }}</td>
                     <td>
-                      <span class="wm-status-badge {{ $tx->status === 'CAPTURED' ? 'wm-status-active' : 'wm-status-inactive' }}">{{ $tx->status }}</span>
+                      <span class="wm-status-badge {{ $tx->status === 'CAPTURED' ? 'wm-status-active' : ($tx->status === 'PARTIALLY_REFUNDED' ? 'wm-status-review' : 'wm-status-inactive') }}">{{ $tx->status }}</span>
                     </td>
                     <td class="small text-muted">{{ optional($tx->verified_at)->format('M d, Y H:i') ?: '—' }}</td>
                   </tr>
@@ -151,16 +151,29 @@
 
       <div class="surface-card">
         <h2 class="section-card-title">Record Refund</h2>
-        @if ($booking->payment_status !== \App\Models\Booking::PAYMENT_PAID)
+        @php
+          $__refundCap = (float) ($refundSummary['captured_amount'] ?? $booking->total_amount);
+          $__refundedSoFar = (float) ($refundSummary['refunded_amount'] ?? 0);
+          $__remainingRefundable = (float) ($refundSummary['remaining_refundable_amount'] ?? 0);
+          $__isRefundable = (bool) ($refundSummary['is_refundable'] ?? false);
+        @endphp
+        @if ($__refundedSoFar > 0)
+          <div class="small text-muted mb-3 p-2 bg-light rounded border">
+            <div>Captured: <strong>₹{{ number_format($__refundCap, 2) }}</strong></div>
+            <div>Already Refunded: <strong class="text-danger">₹{{ number_format($__refundedSoFar, 2) }}</strong></div>
+            <div>Remaining Refundable: <strong class="text-success">₹{{ number_format($__remainingRefundable, 2) }}</strong></div>
+          </div>
+        @endif
+        @if (! $__isRefundable)
           <p class="text-muted small mb-0">
-            Refund recording is available only for <strong>PAID</strong> bookings (current payment status: <strong>{{ $booking->payment_status }}</strong>).
+            Refund recording is available only for <strong>PAID</strong> or <strong>PARTIALLY_REFUNDED</strong> bookings with remaining balance (current payment status: <strong>{{ $booking->payment_status }}</strong>).
           </p>
         @else
           <form id="adminRecordRefundForm" method="POST" action="{{ route('admin.bookings.refund', $booking) }}">
             @csrf
             <div class="mb-3">
-              <label class="form-label small fw-semibold">Refund Amount (INR) *</label>
-              <input type="number" step="0.01" min="0.01" max="{{ $booking->total_amount }}" name="amount" value="{{ old('amount', $booking->total_amount) }}" class="form-control form-control-sm" required />
+              <label class="form-label small fw-semibold">Refund Amount (INR) * (Max ₹{{ number_format($__remainingRefundable, 2) }})</label>
+              <input type="number" step="0.01" min="0.01" max="{{ number_format($__remainingRefundable, 2, '.', '') }}" name="amount" value="{{ old('amount', number_format($__remainingRefundable, 2, '.', '')) }}" class="form-control form-control-sm" required />
             </div>
             <div class="mb-3">
               <label class="form-label small fw-semibold">Gateway Refund ID (Optional)</label>

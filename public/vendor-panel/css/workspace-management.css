@@ -2,6 +2,67 @@
    AdminPanel — Workspace Management Page Styles
    ========================================================================== */
 
+/* ==========================================================================
+   Admin List Header & Filter Toolbar Spacing
+   ========================================================================== */
+
+.wm-header-row {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 22px;
+  overflow: visible;
+}
+
+.wm-page-title {
+  font-family: var(--sw-font-heading);
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--sw-text-dark);
+  margin: 0 0 4px;
+  line-height: 1.2;
+}
+
+.wm-page-subtitle {
+  font-size: 0.9rem;
+  color: var(--sw-text-muted);
+  margin: 0;
+}
+
+.wm-header-row > form,
+.wm-header-row > .d-flex {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  background-color: #ffffff;
+  border-radius: 16px;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow: 0 4px 16px rgba(99, 117, 168, 0.06);
+  overflow: visible;
+}
+
+.wm-header-row > .d-flex > form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+
+.wm-header-row > form .form-control,
+.wm-header-row > form .form-select,
+.wm-header-row > .d-flex .form-control,
+.wm-header-row > .d-flex .form-select {
+  max-width: 100%;
+}
+
+.wm-header-row + .row {
+  margin-top: 0;
+}
+
 /* Hero Banner Variant */
 .wm-hero-banner {
   display: flex;
@@ -1345,6 +1406,19 @@
 }
 
 @media (max-width: 767.98px) {
+  .wm-header-row > form,
+  .wm-header-row > .d-flex {
+    padding: 12px 14px;
+  }
+
+  .wm-header-row > form .form-control,
+  .wm-header-row > form .form-select,
+  .wm-header-row > .d-flex .form-control,
+  .wm-header-row > .d-flex .form-select {
+    width: 100% !important;
+    flex: 1 1 100%;
+  }
+
   .wm-hero-banner {
     padding: 20px;
   }

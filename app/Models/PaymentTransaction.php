@@ -11,8 +11,15 @@ class PaymentTransaction extends Model
     public const STATUS_CREATED = 'CREATED';
     public const STATUS_PENDING = 'PENDING';
     public const STATUS_CAPTURED = 'CAPTURED';
+    public const STATUS_PARTIALLY_REFUNDED = 'PARTIALLY_REFUNDED';
     public const STATUS_FAILED = 'FAILED';
     public const STATUS_REFUNDED = 'REFUNDED';
+
+    public const SETTLED_STATUSES = [
+        self::STATUS_CAPTURED,
+        self::STATUS_PARTIALLY_REFUNDED,
+        self::STATUS_REFUNDED,
+    ];
 
     protected $fillable = [
         'booking_id',

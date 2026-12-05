@@ -331,7 +331,8 @@ class SuperAdminPanelCompleteTest extends TestCase
         $this->actingAs($this->admin, 'web')
             ->delete(route('admin.coupons.destroy', $coupon))
             ->assertSessionHas('status');
-        $this->assertDatabaseMissing('coupons', ['id' => $coupon->id]);
+        $this->assertSoftDeleted('coupons', ['id' => $coupon->id]);
+        $this->assertFalse(Coupon::withTrashed()->findOrFail($coupon->id)->is_active);
 
         // Settings validation & upsert
         $this->actingAs($this->admin, 'web')

@@ -12,12 +12,19 @@ use App\Models\ReserveRequest;
 use App\Models\SupportTicket;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Services\Payment\RefundAndRevenueService;
 use Illuminate\Http\JsonResponse;
 
 class AdminDashboardController extends Controller
 {
+    public function __construct(
+        private readonly RefundAndRevenueService $refundAndRevenueService
+    ) {}
+
     public function index(): JsonResponse
     {
+        $revenue = $this->refundAndRevenueService->bookingRevenueMetrics();
+
         return response()->json([
             'data' => [
                 'metrics' => [
@@ -29,8 +36,10 @@ class AdminDashboardController extends Controller
                     'workspaces_pending_review' => Workspace::query()->where('status', Workspace::STATUS_IN_REVIEW)->count(),
                     'workspaces_published' => Workspace::query()->where('is_published', true)->count(),
                     'bookings_total' => Booking::query()->count(),
-                    'bookings_paid' => Booking::query()->where('payment_status', Booking::PAYMENT_PAID)->count(),
-                    'gross_paid_revenue' => round((float) Booking::query()->where('payment_status', Booking::PAYMENT_PAID)->sum('total_amount'), 2),
+                    'bookings_paid' => $revenue['bookings_paid'],
+                    'gross_paid_revenue' => $revenue['gross_paid_revenue'],
+                    'refunds_total' => $revenue['refunds_total'],
+                    'net_revenue' => $revenue['net_revenue'],
                     'reserve_requests_open' => ReserveRequest::query()->where('status', 'Open')->count(),
                     'consultations_open' => Consultation::query()->where('status', 'NEW')->count(),
                     'partner_inquiries_open' => PartnerInquiry::query()->where('status', 'NEW')->count(),

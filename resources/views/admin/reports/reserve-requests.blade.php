@@ -80,7 +80,7 @@
               <select id="reportLocationFilter" class="form-select report-select">
                 <option value="all" selected>All Cities</option>
                 @foreach ($cities as $c)
-                  <option value="{{ $c->name }}">{{ $c->name }}</option>
+                  <option value="{{ $c->name }}" data-city-id="{{ $c->id }}">{{ $c->name }}</option>
                 @endforeach
               </select>
             </div>
@@ -89,7 +89,7 @@
               <select id="reportCategoryFilter" class="form-select report-select">
                 <option value="all" selected>All Categories</option>
                 @foreach ($categories as $cat)
-                  <option value="{{ $cat->name }}">{{ $cat->name }}</option>
+                  <option value="{{ $cat->name }}" data-category-id="{{ $cat->id }}">{{ $cat->name }}</option>
                 @endforeach
               </select>
             </div>

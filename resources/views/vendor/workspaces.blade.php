@@ -174,18 +174,6 @@
       </div>
     </div>
   </section>
-  <footer class="admin-footer">
-    <div>Copyright @ Provider.com</div>
-    <nav class="admin-footer-links" aria-label="Footer navigation">
-      <a href="#about">About Us</a>
-      <a href="#contact">Contact Us</a>
-      <a href="#privacy">Privacy Policy</a>
-      <a href="#terms">Terms</a>
-      <a href="#support">Support</a>
-    </nav>
-  </footer>
-  </div>
-  </div>
 
   <!-- Add / Edit Workspace Slide-Over Drawer -->
   <div class="offcanvas offcanvas-end wm-drawer" tabindex="-1" id="newWorkspaceDrawer"
@@ -622,9 +610,9 @@
           'latest_rejection_notes' => $w->approvalHistories->where('to_status', \App\Models\Workspace::STATUS_REJECTED)->first()?->notes ?? '',
           'createdBy' => $w->creator?->name ?? 'Partner Owner',
           'createdAt' => optional($w->created_at)->format('n/j/Y,
-      g:i:s A') ?? '',
+            g:i:s A') ?? '',
           'updatedAt' => optional($w->updated_at)->format('n/j/Y,
-      g:i:s A') ?? '',
+            g:i:s A') ?? '',
           'floorsList' => $w->floors->map(fn($f) => ['id' => $f->id, 'floor_number' => $f->floor_number, 'label' => $f->label, 'total_seats' => $f->total_seats])->values(),
           'images' => $w->images->sortBy('sort_order')->map(fn($img) => [
             'id' => $img->id,

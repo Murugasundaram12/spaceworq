@@ -40,6 +40,10 @@
     const selectedOpt = wsSel?.options[wsSel.selectedIndex];
     const provSel = document.getElementById("reportProviderFilter");
     const selectedProv = provSel?.options[provSel.selectedIndex];
+    const locSel = document.getElementById("reportLocationFilter");
+    const selectedLoc = locSel?.options[locSel.selectedIndex];
+    const catSel = document.getElementById("reportCategoryFilter");
+    const selectedCat = catSel?.options[catSel.selectedIndex];
     return {
       fromDate: document.getElementById("reportFromDate")?.value || "",
       toDate: document.getElementById("reportToDate")?.value || "",
@@ -48,8 +52,10 @@
       workspaceId: selectedOpt?.getAttribute("data-ws-id") || "",
       provider: provSel?.value || "all",
       providerId: selectedProv?.getAttribute("data-provider-id") || "",
-      location: document.getElementById("reportLocationFilter")?.value || "all",
-      category: document.getElementById("reportCategoryFilter")?.value || "all",
+      location: locSel?.value || "all",
+      cityId: selectedLoc?.getAttribute("data-city-id") || "",
+      category: catSel?.value || "all",
+      categoryId: selectedCat?.getAttribute("data-category-id") || "",
     };
   }
 
@@ -230,6 +236,16 @@
       const params = new URLSearchParams();
       if (f.workspaceId) params.set("workspace_id", f.workspaceId);
       if (f.providerId) params.set("provider_id", f.providerId);
+      if (f.cityId) {
+        params.set("city_id", f.cityId);
+      } else if (f.location && f.location !== "all") {
+        params.set("city", f.location);
+      }
+      if (f.categoryId) {
+        params.set("category_id", f.categoryId);
+      } else if (f.category && f.category !== "all") {
+        params.set("category", f.category);
+      }
       if (f.status && f.status !== "all") params.set("status", f.status);
       if (f.fromDate) params.set("from_date", f.fromDate);
       if (f.toDate) params.set("to_date", f.toDate);

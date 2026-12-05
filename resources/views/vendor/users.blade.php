@@ -17,31 +17,29 @@
     </p>
   </header>
 
-        <!-- Workspace Selector + Register New User Bar -->
-        <section class="users-toolbar-card" aria-label="Workspace selector and user registration">
-          <div class="users-workspace-picker workspace-filter-wrap" id="usersWorkspaceDropdown">
-            <span class="workspace-filter-label" id="usersWorkspaceLabel">Workspace</span>
-            <button
-              type="button"
-              id="usersWorkspaceToggle"
-              class="workspace-filter-trigger"
-              aria-haspopup="listbox"
-              aria-expanded="false"
-              aria-labelledby="usersWorkspaceLabel usersWorkspaceValue"
-            >
-              <span id="usersWorkspaceValue">Workspace</span>
-              <svg class="workspace-filter-caret" width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
-                <path d="M2.5 4.25L6 8l3.5-3.75H2.5z"></path>
-              </svg>
-            </button>
-            <ul id="usersWorkspaceMenu" class="workspace-filter-menu" role="listbox" aria-labelledby="usersWorkspaceLabel">
-              <li role="option" class="workspace-filter-option active" data-value="" aria-selected="true" tabindex="0">Workspace</li>
-              <li role="option" class="workspace-filter-option" data-value="all" aria-selected="false" tabindex="0">All Workspaces</li>
-              @foreach ($workspaces as $ws)
-                <li role="option" class="workspace-filter-option" data-value="{{ $ws->id }}" aria-selected="false" tabindex="0">{{ $ws->name }}</li>
-              @endforeach
-            </ul>
-          </div>
+  <!-- Workspace Selector + Register New User Bar -->
+  <section class="users-toolbar-card" aria-label="Workspace selector and user registration">
+    <div class="users-workspace-picker workspace-filter-wrap" id="usersWorkspaceDropdown">
+      <span class="workspace-filter-label" id="usersWorkspaceLabel">Workspace</span>
+      <button type="button" id="usersWorkspaceToggle" class="workspace-filter-trigger" aria-haspopup="listbox"
+        aria-expanded="false" aria-labelledby="usersWorkspaceLabel usersWorkspaceValue">
+        <span id="usersWorkspaceValue">Workspace</span>
+        <svg class="workspace-filter-caret" width="12" height="12" viewBox="0 0 12 12" fill="currentColor"
+          aria-hidden="true">
+          <path d="M2.5 4.25L6 8l3.5-3.75H2.5z"></path>
+        </svg>
+      </button>
+      <ul id="usersWorkspaceMenu" class="workspace-filter-menu" role="listbox" aria-labelledby="usersWorkspaceLabel">
+        <li role="option" class="workspace-filter-option active" data-value="" aria-selected="true" tabindex="0">Workspace
+        </li>
+        <li role="option" class="workspace-filter-option" data-value="all" aria-selected="false" tabindex="0">All
+          Workspaces</li>
+        @foreach ($workspaces as $ws)
+          <li role="option" class="workspace-filter-option" data-value="{{ $ws->id }}" aria-selected="false" tabindex="0">
+            {{ $ws->name }}</li>
+        @endforeach
+      </ul>
+    </div>
 
     <button type="button" id="registerNewUserBtn" class="btn-register-user" data-bs-toggle="modal"
       data-bs-target="#registerUserModal" disabled>
@@ -61,11 +59,10 @@
       <span id="usersCountPill" class="users-count-pill"></span>
     </div>
 
-          <div id="workspaceUsersContent">
-            <p class="users-empty-msg">Select a workspace to view existing users.</p>
-          </div>
-        </section>
-  </div>
+    <div id="workspaceUsersContent">
+      <p class="users-empty-msg">Select a workspace to view existing users.</p>
+    </div>
+  </section>
 
   <!-- Register / Edit User Modal -->
   <div class="modal fade users-modal" id="registerUserModal" tabindex="-1" aria-labelledby="registerUserModalLabel"
@@ -86,19 +83,23 @@
             <div class="row g-3">
               <div class="col-sm-6">
                 <label for="userFirstName" class="form-label">First Name</label>
-                <input type="text" id="userFirstName" name="first_name" class="form-control" placeholder="e.g. Arjun" required />
+                <input type="text" id="userFirstName" name="first_name" class="form-control" placeholder="e.g. Arjun"
+                  required />
               </div>
               <div class="col-sm-6">
                 <label for="userLastName" class="form-label">Last Name</label>
-                <input type="text" id="userLastName" name="last_name" class="form-control" placeholder="e.g. Nair" required />
+                <input type="text" id="userLastName" name="last_name" class="form-control" placeholder="e.g. Nair"
+                  required />
               </div>
               <div class="col-12">
                 <label for="userEmail" class="form-label">Email Address</label>
-                <input type="email" id="userEmail" name="email" class="form-control" placeholder="user@provider.com" required />
+                <input type="email" id="userEmail" name="email" class="form-control" placeholder="user@provider.com"
+                  required />
               </div>
               <div class="col-12">
                 <label for="userMobile" class="form-label">Mobile Number</label>
-                <input type="tel" id="userMobile" name="mobile" class="form-control" placeholder="+91 98400 00000" required />
+                <input type="tel" id="userMobile" name="mobile" class="form-control" placeholder="+91 98400 00000"
+                  required />
               </div>
               <div class="col-sm-6">
                 <label for="userRole" class="form-label">Role</label>

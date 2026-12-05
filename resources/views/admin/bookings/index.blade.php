@@ -24,7 +24,7 @@
       </select>
       <select name="payment_status" class="form-select form-select-sm" style="width:130px;">
         <option value="">All Payments</option>
-        @foreach ([\App\Models\Booking::PAYMENT_PAID, \App\Models\Booking::PAYMENT_PENDING, \App\Models\Booking::PAYMENT_UNPAID, \App\Models\Booking::PAYMENT_FAILED, \App\Models\Booking::PAYMENT_REFUNDED] as $ps)
+        @foreach ([\App\Models\Booking::PAYMENT_PAID, \App\Models\Booking::PAYMENT_PARTIALLY_REFUNDED, \App\Models\Booking::PAYMENT_PENDING, \App\Models\Booking::PAYMENT_UNPAID, \App\Models\Booking::PAYMENT_FAILED, \App\Models\Booking::PAYMENT_REFUNDED] as $ps)
           <option value="{{ $ps }}" {{ request('payment_status') === $ps ? 'selected' : '' }}>{{ $ps }}</option>
         @endforeach
       </select>
@@ -92,7 +92,7 @@
                 @endif
               </td>
               <td>
-                <span class="wm-status-badge {{ $booking->payment_status === \App\Models\Booking::PAYMENT_PAID ? 'wm-status-active' : 'wm-status-inactive' }}">
+                <span class="wm-status-badge {{ $booking->payment_status === \App\Models\Booking::PAYMENT_PAID ? 'wm-status-active' : ($booking->payment_status === \App\Models\Booking::PAYMENT_PARTIALLY_REFUNDED ? 'wm-status-review' : 'wm-status-inactive') }}">
                   {{ $booking->payment_status }}
                 </span>
                 @if ($__capTx?->gateway_payment_id)

@@ -4,12 +4,16 @@ namespace App\Http\Controllers\Web\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreCouponRequest;
+use App\Http\Requests\Admin\UpdateCouponRequest;
+use App\Http\Requests\Admin\UpdateProviderStatusRequest;
+use App\Http\Requests\Admin\VerifyProviderKycRequest;
 use App\Models\Amenity;
 use App\Models\AuditLog;
 use App\Models\Booking;
 use App\Models\City;
 use App\Models\Consultation;
 use App\Models\Coupon;
+use App\Models\CouponUsage;
 use App\Models\Locality;
 use App\Models\PartnerInquiry;
 use App\Models\PaymentTransaction;
@@ -31,9 +35,14 @@ use App\Models\WorkspaceImage;
 use App\Models\WorkspaceReview;
 use App\Models\WorkspaceSubcategory;
 use App\Notifications\ProviderApprovalNotification;
+use App\Services\Admin\AdminReportQueryService;
+use App\Services\Admin\MasterDataService;
 use App\Services\Admin\ReviewModerationService;
+use App\Services\Admin\SystemSettingService;
 use App\Services\AuditLogService;
+use App\Services\Payment\RefundAndRevenueService;
 use App\Services\Provider\ProviderOnboardingService;
+use App\Support\CsvSanitizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -52,14 +61,17 @@ class AdminPortalController extends Controller
     public function __construct(
         private readonly ProviderOnboardingService $onboardingService,
         private readonly ReviewModerationService $reviewModerationService,
-        private readonly AuditLogService $auditLogService
+        private readonly AuditLogService $auditLogService,
+        private readonly RefundAndRevenueService $refundAndRevenueService,
+        private readonly MasterDataService $masterDataService,
+        private readonly AdminReportQueryService $reportQueryService,
+        private readonly SystemSettingService $systemSettingService
     ) {
     }
 
     public function dashboard(): View|Response
     {
-        $grossPaidRevenue = round((float) Booking::query()->where('payment_status', Booking::PAYMENT_PAID)->sum('total_amount'), 2);
-        $refundsTotal = round((float) Refund::query()->where('status', Refund::STATUS_PROCESSED)->sum('amount'), 2);
+        $revenue = $this->refundAndRevenueService->bookingRevenueMetrics();
 
         return $this->renderPortalView('admin.dashboard', [
             'metrics' => [
@@ -78,10 +90,10 @@ class AdminPortalController extends Controller
                 'support_tickets_open' => SupportTicket::query()->where('status', SupportTicket::STATUS_OPEN)->count(),
                 'reviews_total' => WorkspaceReview::query()->count(),
                 'bookings_total' => Booking::query()->count(),
-                'bookings_paid' => Booking::query()->where('payment_status', Booking::PAYMENT_PAID)->count(),
-                'gross_paid_revenue' => $grossPaidRevenue,
-                'refunds_total' => $refundsTotal,
-                'net_revenue' => max(0, round($grossPaidRevenue - $refundsTotal, 2)),
+                'bookings_paid' => $revenue['bookings_paid'],
+                'gross_paid_revenue' => $revenue['gross_paid_revenue'],
+                'refunds_total' => $revenue['refunds_total'],
+                'net_revenue' => $revenue['net_revenue'],
                 'coupons_active' => Coupon::query()->where('is_active', true)->count(),
                 'reserve_requests_total' => ReserveRequest::query()->count(),
                 'reserve_requests_open' => ReserveRequest::query()->where('status', 'Open')->count(),
@@ -249,26 +261,9 @@ class AdminPortalController extends Controller
         ]);
     }
 
-    public function updateProviderStatus(Provider $provider, Request $request): JsonResponse|RedirectResponse
+    public function updateProviderStatus(Provider $provider, UpdateProviderStatusRequest $request): JsonResponse|RedirectResponse
     {
-        $validated = $request->validate([
-            'status' => [
-                'required',
-                'string',
-                'in:' . implode(',', [
-                    Provider::STATUS_PENDING,
-                    Provider::STATUS_ACTIVE,
-                    Provider::STATUS_SUSPENDED,
-                    Provider::STATUS_REJECTED,
-                ])
-            ],
-            'notes' => [
-                'nullable',
-                'string',
-                'max:1000',
-                'required_if:status,' . Provider::STATUS_REJECTED . ',' . Provider::STATUS_SUSPENDED,
-            ],
-        ]);
+        $validated = $request->validated();
 
         $updated = $this->onboardingService->updateStatus(
             $provider,
@@ -287,29 +282,9 @@ class AdminPortalController extends Controller
         return back()->with('status', $message);
     }
 
-    public function verifyProviderKyc(Provider $provider, Request $request): JsonResponse|RedirectResponse
+    public function verifyProviderKyc(Provider $provider, VerifyProviderKycRequest $request): JsonResponse|RedirectResponse
     {
-        $validated = $request->validate([
-            'kyc_status' => [
-                'required',
-                'string',
-                'in:' . implode(',', [
-                    Provider::KYC_PENDING,
-                    Provider::KYC_VERIFIED,
-                    Provider::KYC_REJECTED,
-                ])
-            ],
-            'kyc_notes' => [
-                'nullable',
-                'string',
-                'max:1000',
-                'required_if:kyc_status,' . Provider::KYC_REJECTED,
-            ],
-            'document_decisions' => ['nullable', 'array'],
-            'document_decisions.*.id' => ['required', 'integer', 'exists:provider_documents,id'],
-            'document_decisions.*.status' => ['required', 'string', 'in:' . ProviderDocument::STATUS_APPROVED . ',' . ProviderDocument::STATUS_REJECTED],
-            'document_decisions.*.review_notes' => ['nullable', 'string', 'max:500'],
-        ]);
+        $validated = $request->validated();
 
         $updated = $this->onboardingService->reviewKyc($provider, $request->user(), $validated, $request);
         $message = "Provider KYC updated to {$updated->kycStatusLabel()}.";
@@ -410,11 +385,17 @@ class AdminPortalController extends Controller
             'notes' => ['nullable', 'string', 'max:1000', 'required_if:decision,REJECT,SUSPEND'],
         ]);
 
-        $workspace->loadMissing('provider.owner');
+        $workspace->loadMissing(['provider.owner', 'city']);
         $decision = $validated['decision'];
 
         if ($decision === 'APPROVE') {
             if ($workspace->status === Workspace::STATUS_ACTIVE && $workspace->approval_status === Workspace::APPROVAL_APPROVED) {
+                if (! $workspace->city || ! $workspace->city->is_active) {
+                    throw ValidationException::withMessages([
+                        'city' => ['Cannot approve or publish a workspace under an inactive city.'],
+                    ]);
+                }
+
                 $message = "Workspace [{$workspace->name}] is already APPROVED and ACTIVE.";
                 if ($request->expectsJson()) {
                     return response()->json(['message' => $message, 'status' => $workspace->status]);
@@ -425,6 +406,12 @@ class AdminPortalController extends Controller
             if (!$workspace->provider || !$workspace->provider->isVerifiedAndActive()) {
                 throw ValidationException::withMessages([
                     'provider' => ['Provider account must be ACTIVE and KYC VERIFIED before approving a workspace.'],
+                ]);
+            }
+
+            if (!$workspace->city || !$workspace->city->is_active) {
+                throw ValidationException::withMessages([
+                    'city' => ['Cannot approve or publish a workspace under an inactive city.'],
                 ]);
             }
         }
@@ -759,25 +746,7 @@ class AdminPortalController extends Controller
 
     public function storeCity(Request $request): JsonResponse|RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:100'],
-            'slug' => ['nullable', 'string', 'max:120', 'unique:cities,slug'],
-            'state' => ['nullable', 'string', 'max:100'],
-            'country' => ['nullable', 'string', 'max:100'],
-            'is_featured' => ['sometimes', 'boolean'],
-            'is_active' => ['sometimes', 'boolean'],
-            'sort_order' => ['nullable', 'integer', 'min:0'],
-        ]);
-
-        $city = City::query()->create([
-            'name' => $validated['name'],
-            'slug' => $validated['slug'] ?? Str::slug($validated['name']),
-            'state' => $validated['state'] ?? null,
-            'country' => $validated['country'] ?? 'India',
-            'is_featured' => (bool) ($validated['is_featured'] ?? false),
-            'is_active' => (bool) ($validated['is_active'] ?? true),
-            'sort_order' => $validated['sort_order'] ?? 0,
-        ]);
+        $city = $this->masterDataService->storeCity($request);
 
         $this->auditLogService->log('admin.city_created', $request->user(), $city, ['name' => $city->name], null, $request);
         $message = 'City created.';
@@ -787,16 +756,8 @@ class AdminPortalController extends Controller
 
     public function updateCity(City $city, Request $request): JsonResponse|RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => ['sometimes', 'required', 'string', 'max:100'],
-            'slug' => ['sometimes', 'string', 'max:120', Rule::unique('cities', 'slug')->ignore($city->id)],
-            'state' => ['sometimes', 'nullable', 'string', 'max:100'],
-            'is_featured' => ['sometimes', 'boolean'],
-            'is_active' => ['sometimes', 'boolean'],
-            'sort_order' => ['sometimes', 'integer', 'min:0'],
-        ]);
+        $city = $this->masterDataService->updateCity($city, $request);
 
-        $city->forceFill($validated)->save();
         $this->auditLogService->log('admin.city_updated', $request->user(), $city, [], null, $request);
         $message = 'City updated.';
 
@@ -805,21 +766,7 @@ class AdminPortalController extends Controller
 
     public function storeLocality(Request $request): JsonResponse|RedirectResponse
     {
-        $validated = $request->validate([
-            'city_id' => ['required', 'integer', 'exists:cities,id'],
-            'name' => ['required', 'string', 'max:120'],
-            'slug' => ['nullable', 'string', 'max:140'],
-            'pincode' => ['nullable', 'string', 'max:15'],
-            'is_active' => ['sometimes', 'boolean'],
-        ]);
-
-        $locality = Locality::query()->create([
-            'city_id' => (int) $validated['city_id'],
-            'name' => trim($validated['name']),
-            'slug' => !empty($validated['slug']) ? Str::slug($validated['slug']) : Str::slug($validated['name']),
-            'pincode' => $validated['pincode'] ?? null,
-            'is_active' => (bool) ($validated['is_active'] ?? true),
-        ]);
+        $locality = $this->masterDataService->storeLocality($request);
 
         $this->auditLogService->log('admin.locality_created', $request->user(), $locality, ['name' => $locality->name], null, $request);
         $message = 'Locality created.';
@@ -829,13 +776,8 @@ class AdminPortalController extends Controller
 
     public function updateLocality(Locality $locality, Request $request): JsonResponse|RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => ['sometimes', 'required', 'string', 'max:120'],
-            'pincode' => ['sometimes', 'nullable', 'string', 'max:15'],
-            'is_active' => ['sometimes', 'boolean'],
-        ]);
+        $locality = $this->masterDataService->updateLocality($locality, $request);
 
-        $locality->forceFill($validated)->save();
         $this->auditLogService->log('admin.locality_updated', $request->user(), $locality, [], null, $request);
         $message = 'Locality updated.';
 
@@ -844,22 +786,7 @@ class AdminPortalController extends Controller
 
     public function storeCategory(Request $request): JsonResponse|RedirectResponse
     {
-        $validated = $request->validate([
-            'code' => ['required', 'string', 'max:50', 'unique:workspace_categories,code'],
-            'name' => ['required', 'string', 'max:120'],
-            'subtitle' => ['nullable', 'string', 'max:200'],
-            'description' => ['nullable', 'string', 'max:500'],
-            'default_booking_mode' => ['nullable', 'string', 'in:instant_book,reserve_request'],
-            'sort_order' => ['nullable', 'integer', 'min:0'],
-            'is_active' => ['sometimes', 'boolean'],
-        ]);
-
-        $code = strtoupper(trim($validated['code']));
-        $category = WorkspaceCategory::query()->create(array_merge($validated, [
-            'code' => $code,
-            'is_active' => (bool) ($validated['is_active'] ?? true),
-            'sort_order' => $validated['sort_order'] ?? 0,
-        ]));
+        $category = $this->masterDataService->storeCategory($request);
 
         $this->auditLogService->log('admin.category_created', $request->user(), $category, ['code' => $category->code], null, $request);
         $message = 'Workspace category created.';
@@ -869,23 +796,7 @@ class AdminPortalController extends Controller
 
     public function storeSubcategory(Request $request): JsonResponse|RedirectResponse
     {
-        $validated = $request->validate([
-            'category_id' => ['required', 'integer', 'exists:workspace_categories,id'],
-            'code' => ['required', 'string', 'max:50', 'unique:workspace_subcategories,code'],
-            'name' => ['required', 'string', 'max:120'],
-            'description' => ['nullable', 'string', 'max:500'],
-            'price_unit_label' => ['nullable', 'string', 'max:100'],
-            'supports_upcoming' => ['sometimes', 'boolean'],
-            'sort_order' => ['nullable', 'integer', 'min:0'],
-            'is_active' => ['sometimes', 'boolean'],
-        ]);
-
-        $code = strtoupper(trim($validated['code']));
-        $subcategory = WorkspaceSubcategory::query()->create(array_merge($validated, [
-            'code' => $code,
-            'is_active' => (bool) ($validated['is_active'] ?? true),
-            'sort_order' => $validated['sort_order'] ?? 0,
-        ]));
+        $subcategory = $this->masterDataService->storeSubcategory($request);
 
         $this->auditLogService->log('admin.subcategory_created', $request->user(), $subcategory, ['code' => $subcategory->code], null, $request);
         $message = 'Workspace subcategory created.';
@@ -895,23 +806,7 @@ class AdminPortalController extends Controller
 
     public function storeAmenity(Request $request): JsonResponse|RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:100'],
-            'slug' => ['nullable', 'string', 'max:120', 'unique:amenities,slug'],
-            'icon_key' => ['nullable', 'string', 'max:60'],
-            'category' => ['nullable', 'string', 'max:60'],
-            'sort_order' => ['nullable', 'integer', 'min:0'],
-            'is_active' => ['sometimes', 'boolean'],
-        ]);
-
-        $amenity = Amenity::query()->create([
-            'name' => trim($validated['name']),
-            'slug' => !empty($validated['slug']) ? Str::slug($validated['slug']) : Str::slug($validated['name']),
-            'icon_key' => $validated['icon_key'] ?? null,
-            'category' => $validated['category'] ?? 'general',
-            'sort_order' => $validated['sort_order'] ?? 0,
-            'is_active' => (bool) ($validated['is_active'] ?? true),
-        ]);
+        $amenity = $this->masterDataService->storeAmenity($request);
 
         $this->auditLogService->log('admin.amenity_created', $request->user(), $amenity, ['name' => $amenity->name], null, $request);
         $message = 'Amenity created.';
@@ -921,16 +816,7 @@ class AdminPortalController extends Controller
 
     public function updateAmenity(Amenity $amenity, Request $request): JsonResponse|RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => ['sometimes', 'required', 'string', 'max:100'],
-            'icon_key' => ['sometimes', 'nullable', 'string', 'max:60'],
-            'category' => ['sometimes', 'nullable', 'string', 'max:60'],
-            'sort_order' => ['sometimes', 'integer', 'min:0'],
-            'is_active' => ['sometimes', 'boolean'],
-        ]);
-
-        $amenity->forceFill($validated)->save();
-        $this->auditLogService->log('admin.amenity_updated', $request->user(), $amenity, [], null, $request);
+        $amenity = $this->masterDataService->updateAmenity($amenity, $request);
         $message = 'Amenity updated.';
 
         return $request->expectsJson() ? response()->json(['message' => $message, 'data' => $amenity]) : back()->with('status', $message);
@@ -1014,57 +900,19 @@ class AdminPortalController extends Controller
 
         return $this->renderPortalView('admin.bookings.show', [
             'booking' => $booking,
+            'refundSummary' => $this->refundAndRevenueService->bookingRefundSummary($booking),
         ]);
     }
 
     public function recordBookingRefund(Booking $booking, Request $request): JsonResponse|RedirectResponse
     {
-        if ($booking->payment_status !== Booking::PAYMENT_PAID) {
-            throw ValidationException::withMessages([
-                'payment_status' => ['Only PAID bookings can have a refund recorded.'],
-            ]);
-        }
-
         $validated = $request->validate([
-            'amount' => ['required', 'numeric', 'min:0.01', 'max:' . $booking->total_amount],
+            'amount' => ['required', 'numeric', 'min:0.01'],
             'gateway_refund_id' => ['nullable', 'string', 'max:120'],
             'reason' => ['required', 'string', 'max:500'],
         ]);
 
-        $tx = $booking->paymentTransactions()
-            ->where('status', PaymentTransaction::STATUS_CAPTURED)
-            ->latest('id')
-            ->first();
-
-        if (!$tx) {
-            throw ValidationException::withMessages([
-                'payment_transaction' => ['No captured payment transaction found for this booking.'],
-            ]);
-        }
-
-        $refund = DB::transaction(function () use ($booking, $tx, $validated): Refund {
-            $refund = Refund::query()->create([
-                'booking_id' => $booking->id,
-                'payment_transaction_id' => $tx->id,
-                'cancellation_record_id' => $booking->cancellationRecord?->id,
-                'gateway_refund_id' => $validated['gateway_refund_id'] ?? null,
-                'amount' => $validated['amount'],
-                'status' => Refund::STATUS_PROCESSED,
-                'reason' => $validated['reason'],
-                'processed_at' => now(),
-            ]);
-
-            $booking->forceFill(['payment_status' => Booking::PAYMENT_REFUNDED])->save();
-            $tx->forceFill(['status' => PaymentTransaction::STATUS_REFUNDED])->save();
-
-            return $refund;
-        });
-
-        $this->auditLogService->log('admin.refund_recorded', $request->user(), $refund, [
-            'booking_id' => $booking->id,
-            'booking_reference' => $booking->booking_reference,
-            'amount' => $refund->amount,
-        ], $booking->provider_id, $request);
+        $refund = $this->refundAndRevenueService->recordRefund($booking, $request->user(), $validated, $request);
 
         $message = "Refund of ₹" . number_format((float) $refund->amount, 2) . " recorded for {$booking->booking_reference}.";
 
@@ -1146,8 +994,7 @@ class AdminPortalController extends Controller
             });
         }
 
-        $grossCaptured = round((float) PaymentTransaction::query()->where('status', PaymentTransaction::STATUS_CAPTURED)->sum('amount'), 2);
-        $refundedAmount = round((float) Refund::query()->where('status', Refund::STATUS_PROCESSED)->sum('amount'), 2);
+        $ledgerSummary = $this->refundAndRevenueService->paymentLedgerSummary();
 
         return $this->renderPortalView('admin.payments.index', [
             'transactions' => $txQuery->paginate(20),
@@ -1157,30 +1004,35 @@ class AdminPortalController extends Controller
                 ->limit(20)
                 ->get(),
             'webhookEvents' => WebhookEvent::query()->latest('id')->limit(20)->get(),
-            'summary' => [
-                'gross_captured' => $grossCaptured,
-                'refunded_amount' => $refundedAmount,
-                'net_collected' => max(0, round($grossCaptured - $refundedAmount, 2)),
-                'captured_count' => PaymentTransaction::query()->where('status', PaymentTransaction::STATUS_CAPTURED)->count(),
-                'failed_count' => PaymentTransaction::query()->where('status', PaymentTransaction::STATUS_FAILED)->count(),
+            'summary' => array_merge($ledgerSummary, [
                 'webhooks_total' => WebhookEvent::query()->count(),
-            ],
+            ]),
         ]);
     }
 
     public function coupons(Request $request): View|Response
     {
-        $query = Coupon::query()->latest('id');
+        $query = Coupon::query()->withCount('usages')->latest('id');
+        $archivedQuery = Coupon::onlyTrashed()->withCount('usages')->latest('deleted_at');
+        $usagesQuery = CouponUsage::query()
+            ->with(['coupon:id,code,title,deleted_at', 'user:id,name,email', 'booking:id,booking_reference,status,total_amount'])
+            ->latest('id');
+
         if ($request->filled('q')) {
             $term = '%' . strtolower(trim((string) $request->input('q'))) . '%';
-            $query->where(function ($q) use ($term): void {
+            $filter = function ($q) use ($term): void {
                 $q->whereRaw('LOWER(code) LIKE ?', [$term])
                     ->orWhereRaw('LOWER(title) LIKE ?', [$term]);
-            });
+            };
+            $query->where($filter);
+            $archivedQuery->where($filter);
+            $usagesQuery->whereHas('coupon', fn ($q) => $q->withTrashed()->where($filter));
         }
 
         return $this->renderPortalView('admin.coupons.index', [
             'coupons' => $query->paginate(20),
+            'archivedCoupons' => $archivedQuery->limit(20)->get(),
+            'recentUsages' => $usagesQuery->limit(25)->get(),
             'categories' => WorkspaceCategory::query()->orderBy('sort_order')->get(['id', 'code', 'name']),
         ]);
     }
@@ -1190,12 +1042,6 @@ class AdminPortalController extends Controller
         $validated = $request->validated();
         $validated['code'] = strtoupper(trim($validated['code']));
         $validated['is_active'] = $request->boolean('is_active', true);
-
-        if ($validated['discount_type'] === Coupon::TYPE_PERCENTAGE && (float) $validated['discount_value'] > 100) {
-            throw ValidationException::withMessages([
-                'discount_value' => ['Percentage discount cannot exceed 100%.'],
-            ]);
-        }
 
         $coupon = Coupon::query()->create($validated);
 
@@ -1210,17 +1056,11 @@ class AdminPortalController extends Controller
             : back()->with('status', $message);
     }
 
-    public function updateCoupon(Coupon $coupon, StoreCouponRequest $request): JsonResponse|RedirectResponse
+    public function updateCoupon(Coupon $coupon, UpdateCouponRequest $request): JsonResponse|RedirectResponse
     {
         $validated = $request->validated();
         $validated['code'] = strtoupper(trim($validated['code']));
         $validated['is_active'] = $request->boolean('is_active');
-
-        if ($validated['discount_type'] === Coupon::TYPE_PERCENTAGE && (float) $validated['discount_value'] > 100) {
-            throw ValidationException::withMessages([
-                'discount_value' => ['Percentage discount cannot exceed 100%.'],
-            ]);
-        }
 
         $coupon->forceFill($validated)->save();
 
@@ -1238,16 +1078,25 @@ class AdminPortalController extends Controller
     public function deleteCoupon(Coupon $coupon, Request $request): JsonResponse|RedirectResponse
     {
         $code = $coupon->code;
-        $coupon->delete();
+        $usageCount = DB::transaction(function () use ($coupon): int {
+            $usagesCount = $coupon->usages()->count();
+            $coupon->is_active = false;
+            $coupon->save();
+            $coupon->delete();
+
+            return $usagesCount;
+        });
 
         $this->auditLogService->log('admin.coupon_deleted', $request->user(), $coupon, [
             'code' => $code,
+            'archived' => true,
+            'usages_preserved' => $usageCount,
         ], null, $request);
 
-        $message = "Coupon [{$code}] deleted.";
+        $message = "Coupon [{$code}] archived; historical usage records ({$usageCount}) preserved.";
 
         return $request->expectsJson()
-            ? response()->json(['message' => $message])
+            ? response()->json(['message' => $message, 'usages_preserved' => $usageCount])
             : back()->with('status', $message);
     }
 
@@ -1260,60 +1109,20 @@ class AdminPortalController extends Controller
 
     public function upsertSetting(Request $request): JsonResponse|RedirectResponse
     {
-        $validated = $request->validate([
-            'key' => ['required', 'string', 'max:100', 'regex:/^[a-z0-9_.-]+$/i'],
-            'value' => ['nullable', 'string', 'max:2000'],
-            'value_type' => ['required', 'string', 'in:string,boolean,integer,decimal,json'],
-            'group' => ['nullable', 'string', 'max:60'],
-            'description' => ['nullable', 'string', 'max:500'],
-            'is_public' => ['sometimes', 'boolean'],
-        ]);
-
-        $rawVal = $validated['value'] ?? null;
-        if ($rawVal !== null && $rawVal !== '') {
-            if ($validated['value_type'] === 'integer' && filter_var($rawVal, FILTER_VALIDATE_INT) === false) {
-                throw ValidationException::withMessages(['value' => ['Value must be a valid integer.']]);
-            }
-            if ($validated['value_type'] === 'decimal' && !is_numeric($rawVal)) {
-                throw ValidationException::withMessages(['value' => ['Value must be a valid decimal number.']]);
-            }
-            if ($validated['value_type'] === 'json') {
-                json_decode($rawVal, true);
-                if (json_last_error() !== JSON_ERROR_NONE) {
-                    throw ValidationException::withMessages(['value' => ['Value must be valid JSON.']]);
-                }
-            }
-        }
-
-        $setting = SystemSetting::query()->updateOrCreate(
-            ['key' => trim($validated['key'])],
-            [
-                'value' => $rawVal,
-                'value_type' => $validated['value_type'],
-                'group' => !empty($validated['group']) ? trim($validated['group']) : 'general',
-                'description' => $validated['description'] ?? null,
-                'is_public' => $request->boolean('is_public'),
-                'updated_by' => $request->user()->id,
-            ]
-        );
-
-        $this->auditLogService->log('admin.setting_updated', $request->user(), $setting, [
-            'key' => $setting->key,
-            'value' => $setting->value,
-        ], null, $request);
-
-        $message = "System setting [{$setting->key}] saved.";
+        $result = $this->systemSettingService->upsertFromRequest($request);
+        $isBatch = is_array($result);
+        $message = $isBatch
+            ? count($result) . ' system settings saved.'
+            : "System setting [{$result->key}] saved.";
 
         return $request->expectsJson()
-            ? response()->json(['message' => $message, 'data' => $setting])
+            ? response()->json(['message' => $message, 'data' => $result])
             : back()->with('status', $message);
     }
 
-    public function bookingsReport(): View|Response
+    public function bookingsReport(Request $request): View|Response
     {
-        $rows = Booking::query()
-            ->with(['workspace.city:id,name', 'workspace.category:id,name', 'provider:id,company_name', 'customer:id,name,email'])
-            ->latest('id')
+        $rows = $this->reportQueryService->bookingsQuery($request)
             ->limit(2500)
             ->get();
 
@@ -1328,33 +1137,15 @@ class AdminPortalController extends Controller
 
     public function bookingsReportExport(Request $request): StreamedResponse
     {
-        $query = Booking::query()
-            ->with(['workspace.city:id,name', 'workspace.category:id,name', 'provider:id,company_name', 'customer:id,name,email'])
-            ->latest('id');
-
-        if ($request->filled('provider_id')) {
-            $query->where('provider_id', (int) $request->input('provider_id'));
-        }
-        if ($request->filled('workspace_id')) {
-            $query->where('workspace_id', (int) $request->input('workspace_id'));
-        }
-        if ($request->filled('status')) {
-            $query->where('status', (string) $request->input('status'));
-        }
-        if ($request->filled('from_date')) {
-            $query->whereDate('booking_date', '>=', (string) $request->input('from_date'));
-        }
-        if ($request->filled('to_date')) {
-            $query->whereDate('booking_date', '<=', (string) $request->input('to_date'));
-        }
-
-        $rows = $query->limit(5000)->get();
+        $rows = $this->reportQueryService->bookingsQuery($request)->limit(5000)->get();
+        $filename = 'admin-bookings-revenue-report.csv';
+        $this->logCsvExport($request, 'bookings', $filename, $rows->count());
 
         return response()->streamDownload(function () use ($rows): void {
             $out = fopen('php://output', 'w');
             fputcsv($out, ['Booking Ref', 'Provider', 'Workspace', 'City', 'Category', 'Customer', 'Booking Date', 'Slot', 'Seats', 'Total Amount', 'Payment Status', 'Status', 'Created At']);
             foreach ($rows as $r) {
-                fputcsv($out, [
+                fputcsv($out, CsvSanitizer::sanitizeRow([
                     $r->booking_reference,
                     $r->provider?->company_name ?? '',
                     $r->workspace?->name ?? '',
@@ -1368,17 +1159,15 @@ class AdminPortalController extends Controller
                     $r->payment_status,
                     $r->status,
                     $r->created_at?->toIso8601String() ?? '',
-                ]);
+                ]));
             }
             fclose($out);
-        }, 'admin-bookings-revenue-report.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
-    public function reserveRequestsReport(): View|Response
+    public function reserveRequestsReport(Request $request): View|Response
     {
-        $rows = ReserveRequest::query()
-            ->with(['workspace.city:id,name', 'workspace.category:id,name', 'provider:id,company_name', 'customer:id,name,email'])
-            ->latest('id')
+        $rows = $this->reportQueryService->reserveRequestsQuery($request)
             ->limit(2500)
             ->get();
 
@@ -1393,33 +1182,15 @@ class AdminPortalController extends Controller
 
     public function reserveRequestsReportExport(Request $request): StreamedResponse
     {
-        $query = ReserveRequest::query()
-            ->with(['workspace.city:id,name', 'workspace.category:id,name', 'provider:id,company_name', 'customer:id,name,email'])
-            ->latest('id');
-
-        if ($request->filled('provider_id')) {
-            $query->where('provider_id', (int) $request->input('provider_id'));
-        }
-        if ($request->filled('workspace_id')) {
-            $query->where('workspace_id', (int) $request->input('workspace_id'));
-        }
-        if ($request->filled('status')) {
-            $query->where('status', (string) $request->input('status'));
-        }
-        if ($request->filled('from_date')) {
-            $query->whereDate('created_at', '>=', (string) $request->input('from_date'));
-        }
-        if ($request->filled('to_date')) {
-            $query->whereDate('created_at', '<=', (string) $request->input('to_date'));
-        }
-
-        $rows = $query->limit(5000)->get();
+        $rows = $this->reportQueryService->reserveRequestsQuery($request)->limit(5000)->get();
+        $filename = 'admin-reserve-requests-report.csv';
+        $this->logCsvExport($request, 'reserve_requests', $filename, $rows->count());
 
         return response()->streamDownload(function () use ($rows): void {
             $out = fopen('php://output', 'w');
             fputcsv($out, ['Request Code', 'Provider', 'Workspace', 'City', 'Category', 'Customer', 'Requested Seats', 'Move-in Date', 'Status', 'Created At']);
             foreach ($rows as $r) {
-                fputcsv($out, [
+                fputcsv($out, CsvSanitizer::sanitizeRow([
                     $r->request_code,
                     $r->provider?->company_name ?? '',
                     $r->workspace?->name ?? '',
@@ -1430,17 +1201,15 @@ class AdminPortalController extends Controller
                     $r->move_in_date?->toDateString() ?? '',
                     $r->status,
                     $r->created_at?->toIso8601String() ?? '',
-                ]);
+                ]));
             }
             fclose($out);
-        }, 'admin-reserve-requests-report.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
-    public function inventoryReport(): View|Response
+    public function inventoryReport(Request $request): View|Response
     {
-        $rows = Workspace::query()
-            ->with(['provider:id,company_name', 'city:id,name', 'category:id,name'])
-            ->latest('id')
+        $rows = $this->reportQueryService->inventoryQuery($request)
             ->limit(2500)
             ->get();
 
@@ -1454,24 +1223,15 @@ class AdminPortalController extends Controller
 
     public function inventoryReportExport(Request $request): StreamedResponse
     {
-        $query = Workspace::query()
-            ->with(['provider:id,company_name', 'city:id,name', 'category:id,name'])
-            ->latest('id');
-
-        if ($request->filled('provider_id')) {
-            $query->where('provider_id', (int) $request->input('provider_id'));
-        }
-        if ($request->filled('status')) {
-            $query->where('status', (string) $request->input('status'));
-        }
-
-        $rows = $query->limit(5000)->get();
+        $rows = $this->reportQueryService->inventoryQuery($request)->limit(5000)->get();
+        $filename = 'admin-workspace-inventory-report.csv';
+        $this->logCsvExport($request, 'inventory', $filename, $rows->count());
 
         return response()->streamDownload(function () use ($rows): void {
             $out = fopen('php://output', 'w');
             fputcsv($out, ['Workspace Code', 'Workspace Name', 'Provider', 'City', 'Category', 'Available Seats', 'Total Seats', 'Status', 'Approval Status', 'Published']);
             foreach ($rows as $ws) {
-                fputcsv($out, [
+                fputcsv($out, CsvSanitizer::sanitizeRow([
                     $ws->code,
                     $ws->name,
                     $ws->provider?->company_name ?? '',
@@ -1482,9 +1242,32 @@ class AdminPortalController extends Controller
                     $ws->status,
                     $ws->approval_status,
                     $ws->is_published ? 'YES' : 'NO',
-                ]);
+                ]));
             }
             fclose($out);
-        }, 'admin-workspace-inventory-report.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    private function logCsvExport(Request $request, string $reportType, string $filename, int $rowCount): void
+    {
+        $safeFilters = [];
+        foreach (['provider_id', 'workspace_id', 'city_id', 'city', 'category_id', 'category', 'status', 'from_date', 'to_date'] as $key) {
+            if (! $request->filled($key)) {
+                continue;
+            }
+            $value = trim((string) $request->input($key));
+            if ($value !== '' && strtolower($value) !== 'all') {
+                $safeFilters[$key] = in_array($key, ['provider_id', 'workspace_id', 'city_id', 'category_id'], true)
+                    ? (int) $value
+                    : $value;
+            }
+        }
+
+        $this->auditLogService->log('admin.report_exported', $request->user(), null, [
+            'report_type' => $reportType,
+            'filename' => $filename,
+            'row_count' => $rowCount,
+            'filters' => $safeFilters,
+        ], null, $request);
     }
 }

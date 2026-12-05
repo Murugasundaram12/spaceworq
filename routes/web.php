@@ -188,14 +188,6 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
 
         Route::middleware('permission:admin.read')->group(function (): void {
             Route::get('/dashboard', [AdminPortalController::class, 'dashboard'])->name('dashboard');
-            Route::prefix('reports')->name('reports.')->group(function (): void {
-                Route::get('/bookings', [AdminPortalController::class, 'bookingsReport'])->name('bookings');
-                Route::get('/bookings/export', [AdminPortalController::class, 'bookingsReportExport'])->name('bookings.export');
-                Route::get('/reserve-requests', [AdminPortalController::class, 'reserveRequestsReport'])->name('reserve-requests');
-                Route::get('/reserve-requests/export', [AdminPortalController::class, 'reserveRequestsReportExport'])->name('reserve-requests.export');
-                Route::get('/inventory', [AdminPortalController::class, 'inventoryReport'])->name('inventory');
-                Route::get('/inventory/export', [AdminPortalController::class, 'inventoryReportExport'])->name('inventory.export');
-            });
         });
 
         Route::middleware('permission:admin.providers.manage')->group(function (): void {
@@ -205,10 +197,6 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             Route::patch('/providers/{provider}/status', [AdminPortalController::class, 'updateProviderStatus'])->name('providers.status');
             Route::post('/providers/{provider}/verify-kyc', [AdminPortalController::class, 'verifyProviderKyc'])->name('providers.verify-kyc');
             Route::get('/provider-documents/{document}/download', [AdminPortalController::class, 'downloadProviderDocument'])->name('provider-documents.download');
-
-            Route::get('/customers', [AdminPortalController::class, 'customers'])->name('customers.index');
-            Route::get('/customers/{user}', [AdminPortalController::class, 'showCustomer'])->name('customers.show');
-            Route::patch('/customers/{user}/status', [AdminPortalController::class, 'updateCustomerStatus'])->name('customers.status');
         });
 
         Route::middleware('permission:admin.workspaces.approve')->group(function (): void {
@@ -216,6 +204,8 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             Route::get('/workspaces/{workspace}', [AdminPortalController::class, 'showWorkspace'])->name('workspaces.show');
             Route::get('/workspaces/{workspace}/images/{image}/file', [AdminPortalController::class, 'showWorkspaceImage'])->name('workspaces.images.show');
             Route::post('/workspaces/{workspace}/decision', [AdminPortalController::class, 'decideWorkspace'])->name('workspaces.decision');
+            Route::get('/reports/inventory', [AdminPortalController::class, 'inventoryReport'])->name('reports.inventory');
+            Route::get('/reports/inventory/export', [AdminPortalController::class, 'inventoryReportExport'])->name('reports.inventory.export');
         });
 
         Route::middleware('permission:admin.support.manage')->group(function (): void {
@@ -249,10 +239,19 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         });
 
         Route::middleware('permission:admin.bookings.manage')->group(function (): void {
+            Route::get('/customers', [AdminPortalController::class, 'customers'])->name('customers.index');
+            Route::get('/customers/{user}', [AdminPortalController::class, 'showCustomer'])->name('customers.show');
+            Route::patch('/customers/{user}/status', [AdminPortalController::class, 'updateCustomerStatus'])->name('customers.status');
+
             Route::get('/bookings', [AdminPortalController::class, 'bookings'])->name('bookings.index');
             Route::get('/bookings/{booking}', [AdminPortalController::class, 'showBooking'])->name('bookings.show');
             Route::post('/bookings/{booking}/refund', [AdminPortalController::class, 'recordBookingRefund'])->name('bookings.refund');
             Route::get('/reserve-requests', [AdminPortalController::class, 'reserveRequests'])->name('reserve-requests.index');
+
+            Route::get('/reports/bookings', [AdminPortalController::class, 'bookingsReport'])->name('reports.bookings');
+            Route::get('/reports/bookings/export', [AdminPortalController::class, 'bookingsReportExport'])->name('reports.bookings.export');
+            Route::get('/reports/reserve-requests', [AdminPortalController::class, 'reserveRequestsReport'])->name('reports.reserve-requests');
+            Route::get('/reports/reserve-requests/export', [AdminPortalController::class, 'reserveRequestsReportExport'])->name('reports.reserve-requests.export');
         });
 
         Route::middleware('permission:admin.payments.view')->group(function (): void {

@@ -16,11 +16,13 @@ class WorkspaceVisibilityService
 
     public function isPubliclyVisible(Workspace $workspace): bool
     {
-        $workspace->loadMissing('provider');
+        $workspace->loadMissing(['provider', 'city']);
 
         return $workspace->is_published
             && $workspace->status === Workspace::STATUS_ACTIVE
             && $workspace->approval_status === Workspace::APPROVAL_APPROVED
+            && $workspace->city !== null
+            && (bool) $workspace->city->is_active
             && $workspace->provider !== null
             && $workspace->provider->status === Provider::STATUS_ACTIVE
             && $workspace->provider->kyc_status === Provider::KYC_VERIFIED;

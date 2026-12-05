@@ -32,8 +32,15 @@ class Booking extends Model
     public const PAYMENT_UNPAID = 'UNPAID';
     public const PAYMENT_PENDING = 'PENDING';
     public const PAYMENT_PAID = 'PAID';
+    public const PAYMENT_PARTIALLY_REFUNDED = 'PARTIALLY_REFUNDED';
     public const PAYMENT_FAILED = 'FAILED';
     public const PAYMENT_REFUNDED = 'REFUNDED';
+
+    public const SETTLED_PAYMENT_STATUSES = [
+        self::PAYMENT_PAID,
+        self::PAYMENT_PARTIALLY_REFUNDED,
+        self::PAYMENT_REFUNDED,
+    ];
 
     protected $fillable = [
         'booking_reference',
@@ -110,7 +117,7 @@ class Booking extends Model
 
     public function coupon(): BelongsTo
     {
-        return $this->belongsTo(Coupon::class);
+        return $this->belongsTo(Coupon::class)->withTrashed();
     }
 
     public function items(): HasMany

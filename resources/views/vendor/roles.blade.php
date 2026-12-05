@@ -19,7 +19,6 @@
         <section id="rolesContentCard" class="roles-surface-card" aria-label="Role definitions">
           <p class="roles-empty-prompt">Select a workspace to manage roles.</p>
         </section>
-  </div>
 
   <!-- Create Role Modal (available when a workspace is selected) -->
   <div class="modal fade roles-modal" id="newRoleModal" tabindex="-1" aria-labelledby="newRoleModalLabel"

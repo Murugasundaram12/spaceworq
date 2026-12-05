@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreCouponRequest;
+use App\Http\Requests\Admin\UpdateCouponRequest;
 use App\Http\Resources\BookingResource;
 use App\Http\Resources\PaymentTransactionResource;
 use App\Http\Resources\ReserveRequestResource;
@@ -21,7 +22,9 @@ use App\Models\SupportTicket;
 use App\Models\SystemSetting;
 use App\Models\User;
 use App\Models\WebhookEvent;
+use App\Services\Admin\SystemSettingService;
 use App\Services\AuditLogService;
+use App\Services\Payment\RefundAndRevenueService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -31,7 +34,9 @@ use Spatie\Permission\Models\Role;
 class AdminOperationsController extends Controller
 {
     public function __construct(
-        private readonly AuditLogService $auditLogService
+        private readonly AuditLogService $auditLogService,
+        private readonly RefundAndRevenueService $refundAndRevenueService,
+        private readonly SystemSettingService $systemSettingService
     ) {
     }
 
@@ -107,15 +112,21 @@ class AdminOperationsController extends Controller
         return ReserveRequestResource::collection($query->paginate($perPage))->response();
     }
 
-    public function coupons(): JsonResponse
+    public function coupons(Request $request): JsonResponse
     {
-        return response()->json(['data' => Coupon::query()->latest('id')->get()]);
+        $query = Coupon::query()
+            ->when($request->boolean('include_archived'), fn($q) => $q->withTrashed())
+            ->withCount('usages')
+            ->latest('id');
+
+        return response()->json(['data' => $query->get()]);
     }
 
     public function storeCoupon(StoreCouponRequest $request): JsonResponse
     {
         $validated = $request->validated();
         $validated['code'] = strtoupper(trim($validated['code']));
+        $validated['is_active'] = $request->has('is_active') ? $request->boolean('is_active') : true;
         $coupon = Coupon::query()->create($validated);
 
         $this->auditLogService->log('admin.coupon_created', $request->user(), $coupon, [
@@ -125,10 +136,13 @@ class AdminOperationsController extends Controller
         return response()->json(['data' => $coupon], 201);
     }
 
-    public function updateCoupon(Coupon $coupon, StoreCouponRequest $request): JsonResponse
+    public function updateCoupon(Coupon $coupon, UpdateCouponRequest $request): JsonResponse
     {
         $validated = $request->validated();
         $validated['code'] = strtoupper(trim($validated['code']));
+        if ($request->has('is_active')) {
+            $validated['is_active'] = $request->boolean('is_active');
+        }
         $coupon->forceFill($validated)->save();
 
         $this->auditLogService->log('admin.coupon_updated', $request->user(), $coupon, [
@@ -140,10 +154,26 @@ class AdminOperationsController extends Controller
 
     public function deleteCoupon(Coupon $coupon, Request $request): JsonResponse
     {
-        $coupon->delete();
-        $this->auditLogService->log('admin.coupon_deleted', $request->user(), $coupon, ['code' => $coupon->code], null, $request);
+        $code = $coupon->code;
+        $usageCount = DB::transaction(function () use ($coupon): int {
+            $usagesCount = $coupon->usages()->count();
+            $coupon->is_active = false;
+            $coupon->save();
+            $coupon->delete();
 
-        return response()->json(['message' => 'Coupon deleted.']);
+            return $usagesCount;
+        });
+
+        $this->auditLogService->log('admin.coupon_deleted', $request->user(), $coupon, [
+            'code' => $code,
+            'archived' => true,
+            'usages_preserved' => $usageCount,
+        ], null, $request);
+
+        return response()->json([
+            'message' => "Coupon [{$code}] archived; historical usage records ({$usageCount}) preserved.",
+            'usages_preserved' => $usageCount,
+        ]);
     }
 
     public function payments(Request $request): JsonResponse
@@ -171,45 +201,13 @@ class AdminOperationsController extends Controller
 
     public function recordRefund(Booking $booking, Request $request): JsonResponse
     {
-        if ($booking->payment_status !== Booking::PAYMENT_PAID) {
-            throw ValidationException::withMessages([
-                'payment_status' => ['Only paid bookings can have a refund recorded.'],
-            ]);
-        }
-
         $validated = $request->validate([
-            'amount' => ['required', 'numeric', 'min:0.01', 'max:' . $booking->total_amount],
+            'amount' => ['required', 'numeric', 'min:0.01'],
             'gateway_refund_id' => ['nullable', 'string', 'max:120'],
             'reason' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $refund = DB::transaction(function () use ($booking, $validated): Refund {
-            $tx = $booking->paymentTransactions()
-                ->where('status', PaymentTransaction::STATUS_CAPTURED)
-                ->latest('id')
-                ->firstOrFail();
-
-            $refund = Refund::query()->create([
-                'booking_id' => $booking->id,
-                'payment_transaction_id' => $tx->id,
-                'cancellation_record_id' => $booking->cancellationRecord?->id,
-                'gateway_refund_id' => $validated['gateway_refund_id'] ?? null,
-                'amount' => $validated['amount'],
-                'status' => Refund::STATUS_PROCESSED,
-                'reason' => $validated['reason'] ?? 'Admin processed refund',
-                'processed_at' => now(),
-            ]);
-
-            $booking->forceFill(['payment_status' => Booking::PAYMENT_REFUNDED])->save();
-            $tx->forceFill(['status' => PaymentTransaction::STATUS_REFUNDED])->save();
-
-            return $refund;
-        });
-
-        $this->auditLogService->log('admin.refund_recorded', $request->user(), $refund, [
-            'booking_id' => $booking->id,
-            'amount' => $refund->amount,
-        ], $booking->provider_id, $request);
+        $refund = $this->refundAndRevenueService->recordRefund($booking, $request->user(), $validated, $request);
 
         return response()->json(['data' => $refund], 201);
     }
@@ -318,33 +316,9 @@ class AdminOperationsController extends Controller
 
     public function upsertSetting(Request $request): JsonResponse
     {
-        $validated = $request->validate([
-            'key' => ['required', 'string', 'max:100'],
-            'value' => ['nullable', 'string', 'max:2000'],
-            'value_type' => ['required', 'string', 'in:string,boolean,integer,decimal,json'],
-            'group' => ['nullable', 'string', 'max:60'],
-            'description' => ['nullable', 'string', 'max:500'],
-            'is_public' => ['sometimes', 'boolean'],
-        ]);
+        $result = $this->systemSettingService->upsertFromRequest($request);
 
-        $setting = SystemSetting::query()->updateOrCreate(
-            ['key' => $validated['key']],
-            [
-                'value' => $validated['value'],
-                'value_type' => $validated['value_type'],
-                'group' => $validated['group'] ?? 'general',
-                'description' => $validated['description'] ?? null,
-                'is_public' => (bool) ($validated['is_public'] ?? false),
-                'updated_by' => $request->user()->id,
-            ]
-        );
-
-        $this->auditLogService->log('admin.setting_updated', $request->user(), $setting, [
-            'key' => $setting->key,
-            'value' => $setting->value,
-        ], null, $request);
-
-        return response()->json(['data' => $setting]);
+        return response()->json(['data' => $result]);
     }
 
     public function roles(): JsonResponse

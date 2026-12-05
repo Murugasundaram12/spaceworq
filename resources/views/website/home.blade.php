@@ -5,8 +5,8 @@
 
 @section('content')
   <!-- ==========================================================================
-           Hero Section
-           ========================================================================== -->
+             Hero Section
+             ========================================================================== -->
   <main>
     <section class="hero-section" id="heroSection">
       <div class="hero-glow-circle"></div>
@@ -130,8 +130,8 @@
     </section>
 
     <!-- ==========================================================================
-             Featured Cities Section (Instant Booking)
-             ========================================================================== -->
+               Featured Cities Section (Instant Booking)
+               ========================================================================== -->
     <section class="featured-cities-section">
       <div class="container">
         <div class="cities-card-container">
@@ -159,8 +159,8 @@
     </section>
 
     <!-- ==========================================================================
-             Journey Band (3 Value Cards)
-             ========================================================================== -->
+               Journey Band (3 Value Cards)
+               ========================================================================== -->
     <section class="journey-band-section">
       <div class="container">
         <div class="journey-grid">
@@ -212,8 +212,8 @@
     </section>
 
     <!-- ==========================================================================
-             Expansion Opportunities Section (Matching Screenshot)
-             ========================================================================== -->
+               Expansion Opportunities Section (Matching Screenshot)
+               ========================================================================== -->
     <section class="expansion-section" id="expansionSection">
       <div class="container">
         <div class="expansion-banner-card">
@@ -289,8 +289,8 @@
     </section>
 
     <!-- ==========================================================================
-             Category Showcase ("One platform. Every kind of workday.")
-             ========================================================================== -->
+               Category Showcase ("One platform. Every kind of workday.")
+               ========================================================================== -->
     <section class="category-showcase-section" id="onePlatformSection">
       <div class="container">
         <div class="section-head">
@@ -306,8 +306,8 @@
     </section>
 
     <!-- ==========================================================================
-             Enterprise Consultation Callout Banner
-             ========================================================================== -->
+               Enterprise Consultation Callout Banner
+               ========================================================================== -->
     <section class="enterprise-section">
       <div class="container">
         <div class="enterprise-banner">
@@ -333,8 +333,8 @@
     </section>
 
     <!-- ==========================================================================
-             Live Workspaces Catalog & Discovery Engine
-             ========================================================================== -->
+               Live Workspaces Catalog & Discovery Engine
+               ========================================================================== -->
     <section class="workspace-catalog-section" id="workspacesCatalog">
       <div class="container">
         <!-- Filter Toolbar -->
@@ -405,8 +405,8 @@
     </section>
 
     <!-- ==========================================================================
-             How It Works Section ("Find and book a workspace in three simple steps.")
-             ========================================================================== -->
+               How It Works Section ("Find and book a workspace in three simple steps.")
+               ========================================================================== -->
     <section class="how-it-works-section" id="howItWorks">
       <div class="container">
         <div class="section-head">
@@ -461,8 +461,8 @@
     </section>
 
     <!-- ==========================================================================
-             Why Choose SpaceWorq Section
-             ========================================================================== -->
+               Why Choose SpaceWorq Section
+               ========================================================================== -->
     <section class="why-choose-section" id="whyChooseUs">
       <div class="container">
         <div class="why-choose-box">
@@ -506,8 +506,8 @@
   </main>
 
   <!-- ==========================================================================
-           Comparison Floating Bar
-           ========================================================================== -->
+             Comparison Floating Bar
+             ========================================================================== -->
   <div class="comparison-floating-bar" id="comparisonFloatingBar">
     <div class="compare-bar-info">
       <span class="compare-badge" id="compareCountDisplay">0</span>
@@ -520,8 +520,8 @@
   </div>
 
   <!-- ==========================================================================
-           Modals
-           ========================================================================== -->
+             Modals
+             ========================================================================== -->
 
   <!-- 1. Comparison Modal -->
   <div class="modal-overlay" id="comparisonModal" role="dialog" aria-modal="true">
@@ -634,8 +634,7 @@
           @endphp
           <div class="form-group">
             <label class="form-label" for="couponInput">
-              Promo
-              Code{{ $__activeCouponCodes !== [] ? ' (Try: ' . implode(', ', $__activeCouponCodes) . ')' : ' (Optional)' }}
+              Promo Code{{ $__activeCouponCodes !== [] ? ' (Try: ' . implode(', ', $__activeCouponCodes) . ')' : ' (Optional)' }}
             </label>
             <div class="coupon-row">
               <input type="text" class="form-control" id="couponInput" placeholder="Enter coupon code" />

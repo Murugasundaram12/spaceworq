@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\UpdateProviderStatusRequest;
+use App\Http\Requests\Admin\VerifyProviderKycRequest;
 use App\Http\Resources\ProviderBankAccountResource;
 use App\Http\Resources\ProviderDocumentResource;
 use App\Http\Resources\ProviderResource;
@@ -65,21 +67,9 @@ class AdminProviderController extends Controller
         ]);
     }
 
-    public function updateStatus(Provider $provider, Request $request): JsonResponse
+    public function updateStatus(Provider $provider, UpdateProviderStatusRequest $request): JsonResponse
     {
-        $validated = $request->validate([
-            'status' => [
-                'required',
-                'string',
-                'in:' . implode(',', [
-                    Provider::STATUS_PENDING,
-                    Provider::STATUS_ACTIVE,
-                    Provider::STATUS_SUSPENDED,
-                    Provider::STATUS_REJECTED,
-                ])
-            ],
-            'notes' => ['nullable', 'string', 'max:1000'],
-        ]);
+        $validated = $request->validated();
 
         $updated = $this->onboardingService->updateStatus(
             $provider,
@@ -92,24 +82,9 @@ class AdminProviderController extends Controller
         return (new ProviderResource($updated))->response();
     }
 
-    public function verifyKyc(Provider $provider, Request $request): JsonResponse
+    public function verifyKyc(Provider $provider, VerifyProviderKycRequest $request): JsonResponse
     {
-        $validated = $request->validate([
-            'kyc_status' => [
-                'required',
-                'string',
-                'in:' . implode(',', [
-                    Provider::KYC_PENDING,
-                    Provider::KYC_VERIFIED,
-                    Provider::KYC_REJECTED,
-                ])
-            ],
-            'kyc_notes' => ['nullable', 'string', 'max:1000'],
-            'document_decisions' => ['nullable', 'array'],
-            'document_decisions.*.id' => ['required', 'integer', 'exists:provider_documents,id'],
-            'document_decisions.*.status' => ['required', 'string', 'in:' . ProviderDocument::STATUS_APPROVED . ',' . ProviderDocument::STATUS_REJECTED],
-            'document_decisions.*.review_notes' => ['nullable', 'string', 'max:500'],
-        ]);
+        $validated = $request->validated();
 
         $updated = $this->onboardingService->reviewKyc($provider, $request->user(), $validated, $request);
 
