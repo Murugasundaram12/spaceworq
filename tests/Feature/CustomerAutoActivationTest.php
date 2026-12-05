@@ -144,7 +144,7 @@ class CustomerAutoActivationTest extends TestCase
 
         // Provider registration still redirects to provider.login with pending activation message
         $response->assertRedirect(route('provider.login'));
-        $response->assertSessionHas('status', 'Partner account created! Please verify your email to activate your account.');
+        $response->assertSessionHas('status', 'Partner account created! Please verify your email using the activation link sent to your inbox, then sign in to upload your KYC for Admin approval.');
 
         $providerUser = User::where('email', 'vikram.seth@cowork.in')->firstOrFail();
         $this->assertSame(User::TYPE_PROVIDER, $providerUser->user_type);

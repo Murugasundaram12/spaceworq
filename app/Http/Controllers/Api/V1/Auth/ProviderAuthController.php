@@ -29,7 +29,7 @@ class ProviderAuthController extends Controller
         $result = $this->authService->registerProvider($request->validated());
 
         return response()->json([
-            'message' => 'Partner account created! Please verify your email to activate your account.',
+            'message' => 'Partner account created! Please verify your email using the activation link sent to your inbox, then sign in to upload your KYC for Admin approval.',
             'data' => [
                 'user' => new UserResource($result['user']),
                 'provider' => new ProviderResource($result['provider']),
@@ -71,7 +71,7 @@ class ProviderAuthController extends Controller
         $user = $this->authService->activateByToken($request->validated('token'), ActivationToken::TYPE_PROVIDER);
 
         return response()->json([
-            'message' => 'Provider account activated successfully.',
+            'message' => 'Email verified! Please sign in to complete your Company Profile & KYC for Admin approval.',
             'data' => [
                 'user' => new UserResource($user),
             ],
